@@ -104,7 +104,6 @@ addons/gs_npc/runtime/gs_npc_perception.gd::perceive::untyped_array	1
 addons/gs_npc/runtime/gs_npc_perception.gd::reclaim::untyped_array	1
 addons/gs_npc/runtime/gs_npc_senses.gd::<members>::untyped_array	3
 addons/gs_npc/runtime/gs_npc_senses.gd::_decide_held::untyped_array	1
-addons/gs_npc/runtime/gs_npc_senses.gd::_has_line_of_sight::alloc	2
 addons/gs_npc/runtime/gs_npc_senses.gd::_has_line_of_sight::singleton_lookup	2
 addons/gs_npc/runtime/gs_npc_senses.gd::add_sight_blocker::alloc	1
 addons/gs_npc/runtime/gs_npc_senses.gd::decide::untyped_array	1
