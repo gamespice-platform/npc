@@ -182,6 +182,11 @@ var _last_spawn: Dictionary = {}
 ## What the NPCs can perceive this tick. Rebuilt by the host; never cached across
 ## ticks, because a candidate list held across ticks is a list of where people were.
 var _candidates: Array = []
+## The tick's split-think brains and what each gathered; filled and emptied by [method _think].
+var _split: Array[GSNpcBrain] = []
+var _gathered: Array[Variant] = []
+## No NPC ids. Read only.
+const _NO_IDS: Array = []
 
 ## Candidate id -> position, for [method candidate_position]. Rebuilt with the list.
 var _candidate_positions: Dictionary = {}
@@ -319,14 +324,17 @@ func tick(delta: float) -> void:
 
 
 func _think(delta: float) -> void:
-	var split: Array = []
-	var gathered: Array = []
+	_split.clear()
+	_gathered.clear()
 	_pacing.sync()
 
-	_pacing.think(delta, split, gathered)
+	_pacing.think(delta, _split, _gathered)
 
-	if not split.is_empty():
-		_decide_and_apply(split, gathered)
+	if not _split.is_empty():
+		_decide_and_apply(_split, _gathered)
+		# Let go of this tick's brains, so a removed NPC's brain is not kept until the next tick.
+		_split.clear()
+		_gathered.clear()
 
 	answer_paths()
 
@@ -353,7 +361,7 @@ func _decide_and_apply(split: Array, gathered: Array) -> void:
 	var intents := GSParallel.run(
 		func(i: int) -> Variant: return (split[i] as GSNpcBrain)._npc_decide(gathered[i]),
 		split.size(), &"npc_think", effective_think_workers() if pooled else 0,
-		func(a: Variant, b: Variant) -> String: return "" if var_to_str(a) == var_to_str(b) else "%s vs %s" % [a, b]
+		func(a: Variant, b: Variant) -> String: return "" if var_to_str(a) == var_to_str(b) else "%s vs %s" % [a, b]  # perf-lint: allow string_build GSParallel calls it only in verify mode
 	)
 
 	for i in split.size():
@@ -696,7 +704,7 @@ func count_in_faction(faction: StringName) -> int:
 
 ## Every live NPC. A copy, because callers walk it to decide what to remove.
 func all_npcs() -> Array[GSNpcInstance]:
-	var out: Array[GSNpcInstance] = []
+	var out: Array[GSNpcInstance] = []  # perf-lint: allow alloc a copy by contract: callers remove while walking it
 
 	for id in _npcs:
 		var npc: GSNpcInstance = _npcs[id]
@@ -708,8 +716,8 @@ func all_npcs() -> Array[GSNpcInstance]:
 
 
 func npcs_of(owner_id: StringName) -> Array[GSNpcInstance]:
-	var out: Array[GSNpcInstance] = []
-	var found: Variant = _by_owner.get(owner_id, [])
+	var out: Array[GSNpcInstance] = []  # perf-lint: allow alloc a copy by contract: callers remove while walking it
+	var found: Variant = _by_owner.get(owner_id, _NO_IDS)
 
 	if not (found is Array):
 		return out
@@ -725,7 +733,7 @@ func npcs_of(owner_id: StringName) -> Array[GSNpcInstance]:
 
 ## Live NPCs within [param radius] of [param point]. For an explosion, or a director.
 func npcs_near(point: Vector3, radius: float) -> Array[GSNpcInstance]:
-	var out: Array[GSNpcInstance] = []
+	var out: Array[GSNpcInstance] = []  # perf-lint: allow alloc the caller keeps the list it asked for
 	var radius_sq := radius * radius
 
 	for id in _npcs:

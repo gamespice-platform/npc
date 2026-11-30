@@ -4,6 +4,9 @@ extends RefCounted
 
 var s: GSNpcSpawner
 var packed := GSNpcSenses.Packed.new()
+## The NPCs due to sense this tick and the native pass's node list; filled and emptied by [method perceive].
+var _due: Array[GSNpcInstance] = []
+var _nodes: Array[Node] = []
 
 func _init(spawner: GSNpcSpawner) -> void:
 	s = spawner
@@ -15,7 +18,7 @@ func perceive() -> void:
 	var period := maxi(s.limits.sense_period_ticks, 1)
 	var quiet_period := period * maxi(s.limits.sense_quiet_mult, 1)
 	var slot := 0
-	var due: Array[GSNpcInstance] = []
+	_due.clear()
 
 	for id in s._npcs:
 		var npc: GSNpcInstance = s._npcs[id]
@@ -32,11 +35,17 @@ func perceive() -> void:
 		if (slot + s._ticks) % every != 0 or npc.def == null:
 			continue
 
-		due.append(npc)
+		_due.append(npc)
 
-	if due.is_empty():
+	if _due.is_empty():
 		return
 
+	_perceive_due(_due)
+	_due.clear()
+
+
+## Senses for the due NPCs, natively when GameSpice Sim is there.
+func _perceive_due(due: Array[GSNpcInstance]) -> void:
 	packed.fill(s._candidates)
 
 	var nat: Object = s.senses.native()
@@ -73,7 +82,7 @@ func perceive() -> void:
 	var ranked := GSParallel.run(task, chunks, &"npc.senses", s.sense_workers)
 
 	for c in chunks:
-		var orders: Array = ranked[c]
+		var orders := ranked[c] as Array
 
 		for k in orders.size():
 			var npc := due[c * GSNpcSpawner.SENSE_CHUNK + k]
@@ -83,7 +92,7 @@ func perceive() -> void:
 				packed.index_of(npc.target_id), s._now)
 
 			if after != before:
-				s.target_changed.emit(npc, after)
+				s.target_changed.emit(npc, after)  # perf-lint: allow emit_in_loop one per NPC whose target changed; listeners act on each
 
 ## Answer codes of `GSSimSenses.perceive`.
 const _KEEP := -1
@@ -100,7 +109,7 @@ func _perceive_native(nat: Object, due: Array[GSNpcInstance]) -> void:
 	senses.now = now
 	var npc_f := PackedFloat64Array()
 	var npc_i := PackedInt32Array()
-	var nodes: Array = []
+	var nodes := _nodes
 	npc_f.resize(n * 13)
 	npc_i.resize(n * 4)
 	nodes.resize(n)
@@ -133,6 +142,7 @@ func _perceive_native(nat: Object, due: Array[GSNpcInstance]) -> void:
 
 	var out: PackedInt32Array = nat.perceive(now, s.limits.sense_candidate_cap, npc_f, npc_i, nodes,
 		packed.positions, packed.loudness, packed.factions, packed.firsts, senses.packed_blockers())
+	nodes.clear()
 	senses.native_decided += n
 
 	if senses.native_verify:
@@ -145,7 +155,7 @@ func _perceive_native(nat: Object, due: Array[GSNpcInstance]) -> void:
 		_apply(npc, out[k * 2], out[k * 2 + 1], now)
 
 		if npc.target_id != before:
-			s.target_changed.emit(npc, npc.target_id)
+			s.target_changed.emit(npc, npc.target_id)  # perf-lint: allow emit_in_loop one per NPC whose target changed; listeners act on each
 
 	senses.sight_checks += out[n * 2]
 	senses.los_casts += out[n * 2 + 1]
@@ -211,7 +221,7 @@ func _verify_native(due: Array[GSNpcInstance], out: PackedInt32Array) -> void:
 			senses.native_mismatches += 1
 
 		if after != before:
-			s.target_changed.emit(npc, after)
+			s.target_changed.emit(npc, after)  # perf-lint: allow emit_in_loop one per NPC whose target changed; listeners act on each
 
 	if senses.sight_checks - checks != out[n * 2] or senses.los_casts - casts != out[n * 2 + 1]:
 		senses.native_mismatches += 1

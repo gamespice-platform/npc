@@ -5,8 +5,10 @@ extends RefCounted
 var _spawner: GSNpcSpawner
 ## def id -> GSNpcNavFilter, built on first use.
 var _filters: Dictionary = {}
-## [GSNpcPath, GSNpcNavGraph.PathQuery, goal] per queued repath, in the order asked.
-var _queue: Array = []
+## The queued repaths, in the order asked: each one's path, query and goal at the same index.
+var _paths: Array[GSNpcPath] = []
+var _queries: Array[GSNpcNavGraph.PathQuery] = []
+var _goals := PackedVector3Array()
 var _pending: Dictionary = {}
 
 
@@ -15,7 +17,7 @@ func _init(spawner: GSNpcSpawner) -> void:
 
 
 func reset() -> void:
-	_queue.clear()
+	_clear_queue(_paths.size())
 	_pending.clear()
 
 
@@ -76,32 +78,45 @@ func _enqueue(npc: GSNpcInstance, path: GSNpcPath, goal: Vector3) -> void:
 	q.allow_partial = s.allow_partial_paths
 	q.smooth = s.smooth_paths and not path.is_rough(s.now())
 	q.horizon = s.smooth_horizon
-	_queue.append([path, q, goal])
+	_paths.append(path)
+	_queries.append(q)
+	_goals.append(goal)
 
 
 func answer() -> void:
-	if _queue.is_empty():
+	var n := _paths.size()
+
+	if n == 0:
 		return
 
-	var queue := _queue
-	_queue = []
 	_pending.clear()
 
 	if not _spawner.has_nav():
+		_clear_queue(n)
 		return
 
-	var queries: Array = []
+	_spawner.nav.find_paths(_queries, _spawner.path_workers)
 
-	for entry: Array in queue:
-		queries.append(entry[1])
+	for i in n:
+		var q := _queries[i]
+		_paths[i].set_points(q.points, _spawner.now(), _goals[i])
+		_paths[i].partial = q.partial
 
-	_spawner.nav.find_paths(queries, _spawner.path_workers)
+	_clear_queue(n)
 
-	for entry: Array in queue:
-		var path: GSNpcPath = entry[0]
-		var q: GSNpcNavGraph.PathQuery = entry[1]
-		path.set_points(q.points, _spawner.now(), entry[2])
-		path.partial = q.partial
+
+## Drops the first [param n] queued repaths: the answered ones. One queued while they were
+## answered stays for the next tick, as it did when the queue was swapped out.
+func _clear_queue(n: int) -> void:
+	if n >= _paths.size():
+		_paths.clear()
+		_queries.clear()
+		_goals.clear()
+		return
+
+	_paths = _paths.slice(n)
+	_queries = _queries.slice(n)
+	_goals = _goals.slice(n)
 
 
 ## Cached because it is otherwise rebuilt on every repath, for contents that never change after load.
