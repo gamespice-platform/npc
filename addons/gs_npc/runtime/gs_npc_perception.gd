@@ -5,8 +5,9 @@ extends RefCounted
 var s: GSNpcSpawner
 var packed := GSNpcSenses.Packed.new()
 ## The NPCs due to sense this tick and the native pass's node list; filled and emptied by [method perceive].
+## [member _nodes] stays untyped: the native perceive refuses a typed Array[Node].
 var _due: Array[GSNpcInstance] = []
-var _nodes: Array[Node] = []
+var _nodes: Array = []
 
 func _init(spawner: GSNpcSpawner) -> void:
 	s = spawner
