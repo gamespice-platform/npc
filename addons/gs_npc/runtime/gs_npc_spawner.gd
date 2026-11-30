@@ -92,13 +92,11 @@ var seed_source: Callable = Callable()
 ## Navigation for the map currently loaded, or null for a game that paths its own way.
 var nav: GSNpcNavGraph = null
 
-## Path -> the scene or brain script loaded from it, held for as long as the spawner lives.
-## See [method warm].
+## Path -> the scene or brain script loaded from it, held for as long as the spawner lives. See [method warm].
 var _held: Dictionary = {}
 
-## Shared perception. One object, because its tuning is the world's rather than an
-## NPC's — two NPCs that gave up on a target at different ranges would be a game
-## design decision, and it belongs in the definition, not in a second senses object.
+## Shared perception. One object, because its tuning is the world's rather than an NPC's — two NPCs that gave up
+## on a target at different ranges would be a game design decision, and it belongs in the definition.
 var senses: GSNpcSenses = null
 
 ## Worker threads ranking candidates for a perception pass ([method GSNpcSenses.rank], over
@@ -182,11 +180,9 @@ var _last_spawn: Dictionary = {}
 ## What the NPCs can perceive this tick. Rebuilt by the host; never cached across
 ## ticks, because a candidate list held across ticks is a list of where people were.
 var _candidates: Array = []
-## The tick's split-think brains and what each gathered; filled and emptied by [method _think].
-var _split: Array[GSNpcBrain] = []
-var _gathered: Array[Variant] = []
-## No NPC ids. Read only.
-const _NO_IDS: Array = []
+var _split: Array[GSNpcBrain] = []  ## This tick's split-think brains; filled and emptied by [method _think].
+var _gathered: Array[Variant] = []  ## What each of [member _split] gathered.
+const _NO_IDS: Array = []  ## No NPC ids. Read only.
 
 ## Candidate id -> position, for [method candidate_position]. Rebuilt with the list.
 var _candidate_positions: Dictionary = {}
@@ -324,17 +320,14 @@ func tick(delta: float) -> void:
 
 
 func _think(delta: float) -> void:
-	_split.clear()
-	_gathered.clear()
+	_split.clear(); _gathered.clear()
 	_pacing.sync()
 
 	_pacing.think(delta, _split, _gathered)
 
 	if not _split.is_empty():
 		_decide_and_apply(_split, _gathered)
-		# Let go of this tick's brains, so a removed NPC's brain is not kept until the next tick.
-		_split.clear()
-		_gathered.clear()
+		_split.clear(); _gathered.clear()  # A removed NPC's brain is not kept until the next tick.
 
 	answer_paths()
 
