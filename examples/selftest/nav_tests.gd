@@ -411,7 +411,7 @@ func _walled_link(round_about: bool) -> GSNpcNavBuilder:
 func _test_nav_builder_native_parity() -> void:
 	_section("navigation builder: native passes match the script")
 
-	# 44 checks either way (CHECKS): with GameSpice Sim the native passes, without it the script fallback when native is asked for.
+	# 45 checks either way (CHECKS): with GameSpice Sim the native passes, without it the script fallback when native is asked for.
 	var installed := ClassDB.class_exists(GSNpcNavNativePasses.CLASS)
 	for spacing: float in [2.0, 1.37]:
 		var script_nav := _parity_build(spacing, false, 1, 0.0)
@@ -425,6 +425,11 @@ func _test_nav_builder_native_parity() -> void:
 		_parity_compare(script_nav, _parity_build(spacing, true, 4, 0.0), "spacing %s, four workers" % spacing)
 		_parity_compare(script_nav, _parity_build(spacing, true, 1, 0.05), "spacing %s, time-sliced" % spacing)
 		_parity_compare(script_nav, _parity_build(spacing, false, 4, 0.0), "spacing %s, script on four workers" % spacing)
+	GSNpcNavBuilder.native_nav = false
+	var held := _parity_builder(2.0, true, 1)
+	var _held_nav := held.build(&"parity", "digest")
+	GSNpcNavBuilder.native_nav = true
+	_check(not held.is_native(), "native_nav off keeps every build on the script passes (cvar npc_native_nav)")
 	_done()
 
 

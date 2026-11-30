@@ -80,6 +80,10 @@ var log_summary := true
 ## A game exposes it as a cvar so a suspect native build can be ruled out without a rebuild.
 var native_enabled: bool = true
 
+## The process-wide switch over every builder's [member native_enabled], read when a build begins: false keeps every
+## build on the script passes. gs-game's [code]GSGameNativeCvars[/code] binds it as the cvar [code]npc_native_nav[/code] (API 8).
+static var native_nav: bool = true
+
 ## The native passes while a build runs natively; null for a script build.
 var _native: GSNpcNavNativePasses = null
 
@@ -245,7 +249,7 @@ func begin(map_id: StringName, digest: String) -> void:
 
 ## Hands the build to [GSNpcNavNativePasses] when the native passes are on and installed.
 func _begin_native() -> void:
-	if not native_enabled or not GSNpcNavNativePasses.available():
+	if not native_enabled or not native_nav or not GSNpcNavNativePasses.available():
 		_native = null
 		return
 

@@ -7,5 +7,6 @@ extends RefCounted
 # 1: before this file existed. 2: GSNpcInstance.seed, spawner seed_base/seed_source/seed_for().
 # 3: GSNpcProfiles, GSNpcDef.from_profile, extra, menu. 4: profile_schemas. 5: GSNpcLimbs, GSNpcGibs, limb_specs.
 # 6: GSNpcInstance.blind_for/blind_until, add_sight_blocker. 7: GSNpcDrive, brain.drive, _npc_driven.
-const LEVEL := 7
+# 8: GSNpcNavBuilder native passes (gs-sim GSSimNavBuild): native_enabled, is_native, static native_nav.
+const LEVEL := 8
 const OLDEST := 1
