@@ -19,7 +19,11 @@ var species: StringName = &""
 ## `bones[0]` is the joint that comes off with everything below it. `{limb: {bones: [...], radius, health, kills?, slow?, attack?, damage_scale?, tip?}}` in config order.
 var defs: Dictionary = {}
 ## Optional drawn body. If it has `sever_limb(limb, def, impulse) -> Vector3` that is called; otherwise [member skeleton] and [member model] are cut with [GSNpcGibs].
-var view: Node3D = null
+var view: Node3D = null:
+	set(value):
+		view = value
+		_view_stumps = value != null and value.has_method(&"stump_limb")
+		_view_severs = value != null and value.has_method(&"sever_limb")
 ## The live skeleton and its model scene, when the body is drawn here.
 var skeleton: Skeleton3D = null
 var model: Node = null
@@ -27,6 +31,11 @@ var model: Node = null
 var rest_model: String = ""
 
 var _health: Dictionary = {}
+## Which optional methods [member view] has, read when it is set.
+var _view_stumps := false
+var _view_severs := false
+## The bones of a limb with none listed. Read only.
+const _NO_BONES: Array = []
 var _gone: Dictionary = {}
 
 static var _rest_cache: Dictionary = {}
@@ -111,7 +120,7 @@ func hit(world_point: Vector3, damage: float, impulse: Vector3 = Vector3.ZERO) -
 func hit_limb(k: StringName, world_point: Vector3, damage: float, impulse: Vector3 = Vector3.ZERO) -> StringName:
 	if k == &"" or not defs.has(k) or _gone.has(k) or damage <= 0.0 or not GSNpcGore.dismember_enabled():
 		return &""
-	var scale := float((defs[k] as Dictionary).get("damage_scale", 1.0)) / GSNpcGore.health_scale()
+	var scale := float((defs[k] as Dictionary).get("damage_scale", 1.0)) / GSNpcGore.health_scale()  # perf-lint: allow dynamic_call cast to Dictionary, a typed builtin call
 	_health[k] = float(_health[k]) - damage * scale
 	if float(_health[k]) > 0.0:
 		return &""
@@ -128,24 +137,24 @@ func sever(limb: StringName, world_point: Vector3, impulse: Vector3, silent := f
 	_health[limb] = 0.0
 	var d := defs[limb] as Dictionary
 	var at := world_point
-	if view != null and silent and view.has_method(&"stump_limb"):
-		at = view.call(&"stump_limb", limb, d)
-	elif view != null and view.has_method(&"sever_limb"):
-		at = view.call(&"sever_limb", limb, d, impulse)
+	if view != null and silent and _view_stumps:
+		at = view.stump_limb(limb, d)
+	elif view != null and _view_severs:
+		at = view.sever_limb(limb, d, impulse)
 	elif skeleton != null and model != null:
-		at = GSNpcGibs.sever(skeleton, model, "%s/%s" % [species, limb], limb, d, impulse, silent)
+		at = GSNpcGibs.sever(skeleton, model, "%s/%s" % [species, limb], limb, d, impulse, silent)  # perf-lint: allow string_build once per limb lost, the gib cache key
 	if not at.is_finite():
 		var host := get_parent() as Node3D
 		at = host.global_position if host != null and host.is_inside_tree() else Vector3.ZERO
-	GSLog.debug(CHANNEL, "limb severed", {"species": String(species), "limb": String(limb)})
-	severed.emit(limb, {"point": at, "impulse": impulse, "def": d})
+	GSLog.debug(CHANNEL, "limb severed", {"species": String(species), "limb": String(limb)})  # perf-lint: allow alloc once per limb lost
+	severed.emit(limb, {"point": at, "impulse": impulse, "def": d})  # perf-lint: allow alloc once per limb lost, the signal's payload
 
 
 ## Product of `slow` over the limbs that are gone: legs lost make a monster crawl. Never below 0.2.
 func speed_scale() -> float:
 	var s := 1.0
 	for k in _gone:
-		s *= float((defs[k] as Dictionary).get("slow", 1.0))
+		s *= float((defs[k] as Dictionary).get("slow", 1.0))  # perf-lint: allow dynamic_call cast to Dictionary, a typed builtin call
 	return maxf(s, 0.2)
 
 
@@ -153,14 +162,14 @@ func speed_scale() -> float:
 func attack_scale() -> float:
 	var s := 1.0
 	for k in _gone:
-		s *= float((defs[k] as Dictionary).get("attack", 1.0))
+		s *= float((defs[k] as Dictionary).get("attack", 1.0))  # perf-lint: allow dynamic_call cast to Dictionary, a typed builtin call
 	return s
 
 
 ## True when a gone limb has `kills: true` (a head): the brain or host ends the NPC through its own damage path.
 func is_lethal() -> bool:
 	for k in _gone:
-		if bool((defs[k] as Dictionary).get("kills", false)):
+		if bool((defs[k] as Dictionary).get("kills", false)):  # perf-lint: allow dynamic_call cast to Dictionary, a typed builtin call
 			return true
 	return false
 
@@ -185,7 +194,7 @@ func describe() -> Dictionary:
 
 ## World-space polyline of a limb: each of its bones' origins, then a tip past the last one.
 func points_of(d: Dictionary) -> PackedVector3Array:
-	var bones: Array = d.get("bones", [])
+	var bones: Array = d.get("bones", _NO_BONES)
 	var out := PackedVector3Array()
 	var live := skeleton
 	if live != null:
@@ -200,11 +209,14 @@ func points_of(d: Dictionary) -> PackedVector3Array:
 	var rest := rest_points(rest_model)
 	var host := get_parent() as Node3D
 	var xf := host.global_transform if host != null and host.is_inside_tree() else Transform3D.IDENTITY
-	for b in bones:
-		if rest.has(StringName(b)):
-			out.append(xf * (rest[StringName(b)] as Vector3))
-			if out.size() == 1 and bones.size() == 1 and rest.has(rest.get("@" + String(b), &"")):
-				out.insert(0, xf * (rest[rest["@" + String(b)]] as Vector3))
+	for b: Variant in bones:
+		var bone := StringName(b)  # perf-lint: allow alloc config bone names are Strings; the rest keys are StringNames
+		if rest.has(bone):
+			out.append(xf * (rest[bone] as Vector3))
+			if out.size() == 1 and bones.size() == 1:
+				var parent: Variant = rest.get(_parent_key(b), &"")
+				if rest.has(parent):
+					out.insert(0, xf * (rest[parent] as Vector3))
 	_add_tip(out, d)
 	return out
 
@@ -244,12 +256,12 @@ static func store_rest_points(path: String, points: Dictionary) -> void:
 static func rest_points(path: String) -> Dictionary:
 	if _rest_cache.has(path):
 		return _rest_cache[path]
-	var out := {}
+	var out := {}  # perf-lint: allow alloc first read of a path only; later calls return the cache above
 	if path != "" and ResourceLoader.exists(path):
 		var packed: Variant = load(path)
 		if packed is PackedScene:
 			var root := (packed as PackedScene).instantiate()
-			var found := root.find_children("*", "Skeleton3D", true, false)
+			var found := root.find_children("*", "Skeleton3D", true, false)  # perf-lint: allow node_lookup first read of a path only; later calls return the cache above
 			if not found.is_empty():
 				var sk := found[0] as Skeleton3D
 				var to_model := Transform3D.IDENTITY
@@ -261,11 +273,16 @@ static func rest_points(path: String) -> Dictionary:
 				if root is Node3D:
 					to_model = (root as Node3D).transform * to_model
 				for i in sk.get_bone_count():
-					out[StringName(sk.get_bone_name(i))] = to_model * sk.get_bone_global_rest(i).origin
+					out[StringName(sk.get_bone_name(i))] = to_model * sk.get_bone_global_rest(i).origin  # perf-lint: allow alloc first read of a path only; later calls return the cache above
 					if sk.get_bone_parent(i) >= 0:
-						out["@" + sk.get_bone_name(i)] = StringName(sk.get_bone_name(sk.get_bone_parent(i)))
+						out["@" + sk.get_bone_name(i)] = StringName(sk.get_bone_name(sk.get_bone_parent(i)))  # perf-lint: allow all first read of a path only; later calls return the cache above
 			root.free()
 	# An empty answer may be a scene not mounted yet; only a read skeleton is kept.
 	if not out.is_empty():
 		_rest_cache[path] = out
 	return out
+
+
+# The "@bone" key of [param bone]'s parent in a [method rest_points] dictionary.
+static func _parent_key(bone: Variant) -> String:
+	return "@" + String(bone)  # perf-lint: allow string_build one limb of one bone, the key rest_points wrote

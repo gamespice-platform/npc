@@ -78,12 +78,12 @@ static func pull(npc: GSNpcInstance, into: Object, state: int = State.IDLE) -> v
 
 	var position := npc.position()
 
-	into.set(&"net_x", position.x)
-	into.set(&"net_y", position.y)
-	into.set(&"net_z", position.z)
-	into.set(&"net_yaw", quantise_yaw(yaw_of(npc)))
-	into.set(&"net_health", quantise_health(npc))
-	into.set(&"net_state", clampi(state, 0, State.size() - 1))
+	into.set(&"net_x", position.x)  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
+	into.set(&"net_y", position.y)  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
+	into.set(&"net_z", position.z)  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
+	into.set(&"net_yaw", quantise_yaw(yaw_of(npc)))  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
+	into.set(&"net_health", quantise_health(npc))  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
+	into.set(&"net_state", clampi(state, 0, State.size() - 1))  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
 
 
 ## Writes replicated state onto a mirroring node. The client half of [method pull].
@@ -94,12 +94,12 @@ static func apply(node: Node3D, from: Object) -> void:
 		return
 
 	node.global_position = Vector3(
-		float(from.get(&"net_x")),
-		float(from.get(&"net_y")),
-		float(from.get(&"net_z"))
+		float(from.net_x),
+		float(from.net_y),
+		float(from.net_z)
 	)
 
-	node.rotation.y = dequantise_yaw(int(from.get(&"net_yaw")))
+	node.rotation.y = dequantise_yaw(int(from.net_yaw))
 
 
 ## The NPC's facing as a yaw in radians, 0 to TAU.
