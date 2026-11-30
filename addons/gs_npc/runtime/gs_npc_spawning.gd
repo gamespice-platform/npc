@@ -3,6 +3,8 @@ extends RefCounted
 ## The spawner's spawn path: refusal checks, placement, instantiation, seeding and the brain.
 
 const CHANNEL := "npc"
+## A refused [method _prepare]. Read only.
+const _REFUSED: Array = []
 
 var s: GSNpcSpawner
 ## Spawns adopted so far, the fallback subject of [method seed_for]. Never reset, so a
@@ -76,44 +78,44 @@ func spawn_2d(
 func _prepare(npc_id: StringName, at: Vector3, owner_id: StringName) -> Array:
 	if not s.authoritative:
 		s._refuse(owner_id, npc_id, "This client may not spawn NPCs.")
-		return []
+		return _REFUSED
 
 	if s.catalogue == null:
 		s._refuse(owner_id, npc_id, "This server has no NPC catalogue.")
-		return []
+		return _REFUSED
 
 	var def := s.catalogue.get_npc(npc_id)
 
 	if def == null or not def.enabled:
 		s._refuse(owner_id, npc_id, "No such NPC.")
-		return []
+		return _REFUSED
 
 	var allowed := may_spawn(def, owner_id)
 
 	if not allowed.ok:
 		s._refuse(owner_id, npc_id, allowed.error.message)
-		return []
+		return _REFUSED
 
 	var placement := place(at)
 
 	if not placement.ok:
 		s._refuse(owner_id, npc_id, placement.error.message)
-		return []
+		return _REFUSED
 
 	if not s._held.has(def.scene_path) and not ResourceLoader.exists(def.scene_path):
 		# Distinguished from "no such NPC" because the two need different fixes: this
 		# one is a pack that is not mounted, and telling an operator "no such NPC"
 		# sends them to edit a catalogue that is already right.
 		s._refuse(owner_id, npc_id, "That NPC's content is not loaded on this server.")
-		return []
+		return _REFUSED
 
 	var scene: Resource = s._resource(def.scene_path)
 
 	if not (scene is PackedScene):
 		s._refuse(owner_id, npc_id, "That NPC's scene is not a PackedScene.")
-		return []
+		return _REFUSED
 
-	return [def, (scene as PackedScene).instantiate(), placement.value]
+	return [def, (scene as PackedScene).instantiate(), placement.value]  # perf-lint: allow alloc once per spawn
 
 
 ## Puts a placed node into the world and into the books, and gives it its brain.
@@ -145,7 +147,7 @@ func _adopt(def: GSNpcDef, body: Node, owner_id: StringName) -> GSNpcInstance:
 	s._by_kind[def.id] = int(s._by_kind.get(def.id, 0)) + 1
 
 	if not s._by_owner.has(owner_id):
-		s._by_owner[owner_id] = []
+		s._by_owner[owner_id] = []  # perf-lint: allow alloc once per owner's first spawn
 
 	(s._by_owner[owner_id] as Array).append(npc.instance_id)
 
@@ -157,7 +159,7 @@ func _adopt(def: GSNpcDef, body: Node, owner_id: StringName) -> GSNpcInstance:
 	if not attached.ok:
 				# The NPC still exists: deleting one whose brain would not load hides which script is broken,
 				# and an inert NPC is something an operator can see and name beside the log line.
-		GSLog.warn(CHANNEL, "an NPC spawned without its brain", {
+		GSLog.warn(CHANNEL, "an NPC spawned without its brain", {  # perf-lint: allow alloc only when a brain fails to attach
 			"npc": String(def.id),
 			"why": attached.error.message,
 		})
@@ -184,7 +186,7 @@ func _seed_npc(npc: GSNpcInstance) -> int:
 	_spawn_serial += 1
 
 	if s.seed_source.is_valid():
-		var given: Variant = s.seed_source.call(npc)
+		var given: Variant = s.seed_source.call(npc)  # perf-lint: allow dynamic_call the game's seed callback, once per spawn
 
 		if (given is int) and int(given) != 0:
 			return seed_for(int(given), true)
@@ -230,21 +232,21 @@ func may_spawn(def: GSNpcDef, owner_id: StringName = &"") -> GSResult:
 			return GSResult.fail(
 				GSError.CODE_RATE_LIMITED,
 				"Spawning too fast.",
-				"%.2f s of %.2f s" % [elapsed, s.limits.spawn_interval]
+				"%.2f s of %.2f s" % [elapsed, s.limits.spawn_interval]  # perf-lint: allow string_build only when a spawn is refused
 			)
 
 	if s.limits.world_budget > 0 and s.world_cost() + def.cost > s.limits.world_budget:
 		return GSResult.fail(
 			GSError.CODE_QUOTA,
 			"The world is at its NPC budget.",
-			"%d of %d" % [s.world_cost(), s.limits.world_budget]
+			"%d of %d" % [s.world_cost(), s.limits.world_budget]  # perf-lint: allow string_build only when a spawn is refused
 		)
 
 	if s.limits.per_kind_cap > 0 and s.count_of(def.id) >= s.limits.per_kind_cap:
 		return GSResult.fail(
 			GSError.CODE_QUOTA,
 			"There are already as many of those as this server allows.",
-			"%d of %d" % [s.count_of(def.id), s.limits.per_kind_cap]
+			"%d of %d" % [s.count_of(def.id), s.limits.per_kind_cap]  # perf-lint: allow string_build only when a spawn is refused
 		)
 
 	return GSResult.success(null)
@@ -272,7 +274,7 @@ func place(at: Vector3) -> GSResult:
 		return GSResult.fail(
 			GSError.CODE_INVALID,
 			"There is nowhere to stand there.",
-			"nothing navigable within %.1f m" % s.limits.spawn_snap_radius
+			"nothing navigable within %.1f m" % s.limits.spawn_snap_radius  # perf-lint: allow string_build only when a spawn is refused
 		)
 
 	return GSResult.success(s.nav.data.points[index])
