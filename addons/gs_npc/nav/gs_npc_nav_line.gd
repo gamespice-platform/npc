@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Neighbours a point has when every cell round it is walkable (the grid's eight).
 const FULL_NEIGHBOURS := 8
+## No cut edges in a cell. Read only.
+const _NO_CUTS: Array = []
 
 ## Whether an NPC can walk straight from [param a] to [param b].
 ## A point graph has no polygons to raycast, so the corridor is sampled. Stricter than a raycast at a
@@ -87,7 +89,7 @@ func crosses_cut(g: GSNpcNavGraph, a: Vector3, b: Vector3) -> bool:
 	var cut := g.data.cut_edges()
 	var cell := _cut_size(g)
 	var steps := maxi(int(ceil(a.distance_to(b) / cell)), 1)
-	var seen: Dictionary = {}
+	var seen: Dictionary = {}  # perf-lint: allow alloc smoothing calls this from worker threads, so no shared buffer
 
 	for i in steps + 1:
 		var at := a.lerp(b, float(i) / steps)
@@ -105,7 +107,7 @@ func crosses_cut(g: GSNpcNavGraph, a: Vector3, b: Vector3) -> bool:
 
 				seen[key] = true
 
-				for k: int in _cut_index.get(key, []):
+				for k: int in _cut_index.get(key, _NO_CUTS):
 					if _segments_cross(a, b, cut[k], cut[k + 1]):
 						return true
 

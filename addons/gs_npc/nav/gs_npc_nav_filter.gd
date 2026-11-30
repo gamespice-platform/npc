@@ -42,14 +42,14 @@ func area_cost(area: int) -> float:
 func set_area_cost(area: int, cost: float) -> GSResult:
 	if area < 0 or area >= MAX_AREAS:
 		return GSResult.fail(
-			GSError.CODE_INVALID, "Area id out of range.", "%d" % area
+			GSError.CODE_INVALID, "Area id out of range.", "%d" % area  # perf-lint: allow string_build only on a rejected setting
 		)
 
 	if cost <= 0.0:
 		# A zero or negative cost makes A* explore for ever, or worse, prefer a cycle.
 		# "Free" is not a thing a movement cost can be.
 		return GSResult.fail(
-			GSError.CODE_INVALID, "An area cost must be positive.", "%f" % cost
+			GSError.CODE_INVALID, "An area cost must be positive.", "%f" % cost  # perf-lint: allow string_build only on a rejected setting
 		)
 
 	area_costs[area] = cost
@@ -120,7 +120,7 @@ static func walking_only() -> GSNpcNavFilter:
 
 func duplicate_filter() -> GSNpcNavFilter:
 	var out := GSNpcNavFilter.new()
-	out.area_costs = area_costs.duplicate()
+	out.area_costs = area_costs.duplicate()  # perf-lint: allow alloc an explicit copy the caller asked for, never called per search
 	out.include_flags = include_flags
 	out.exclude_flags = exclude_flags
 	out.avoid_cost = avoid_cost

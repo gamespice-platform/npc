@@ -81,7 +81,7 @@ var _next_blocker: int = 1
 func add_sight_blocker(center: Vector3, radius: float, seconds: float = 0.0) -> int:
 	var id := _next_blocker
 	_next_blocker += 1
-	_blockers.append({"id": id, "center": center, "radius": maxf(radius, 0.0),
+	_blockers.append({"id": id, "center": center, "radius": maxf(radius, 0.0),  # perf-lint: allow alloc once per smoke cloud added
 		"until": now + seconds if seconds > 0.0 else INF})
 	return id
 
@@ -169,7 +169,7 @@ func _has_line_of_sight(npc: GSNpcInstance, cand: Candidate) -> bool:
 				# A 2D game wanting occlusion sets `line_of_sight` false on the definition and tests itself.
 		return true
 
-	var world := (npc.node as Node3D).get_world_3d()
+	var world := (npc.node as Node3D).get_world_3d()  # perf-lint: allow singleton_lookup each NPC's own world; NPCs may live in different viewports
 
 	if world == null:
 		# No physics world means no walls to be blocked by. Returning false here would
@@ -191,7 +191,7 @@ func _has_line_of_sight(npc: GSNpcInstance, cand: Candidate) -> bool:
 	elif not _ray.exclude.is_empty():
 		_ray.exclude = _ray_none
 
-	return world.direct_space_state.intersect_ray(_ray).is_empty()
+	return world.direct_space_state.intersect_ray(_ray).is_empty()  # perf-lint: allow singleton_lookup the space of this NPC's world, read once per cast
 
 
 ## Picks or keeps a target for [param npc]. Returns its id, or empty for none.
@@ -265,8 +265,8 @@ static func reach_of(npc: GSNpcInstance) -> float:
 ## [param cap] (0 = all of them): [method rank_many] for one NPC.
 static func rank(here: Vector3, sight: float, hearing: float, own_faction: int,
 		packed: Packed, cap: int) -> PackedInt32Array:
-	return rank_many(0, 1, PackedVector3Array([here]), PackedFloat64Array([sight]),
-		PackedFloat64Array([hearing]), PackedInt32Array([own_faction]),
+	return rank_many(0, 1, PackedVector3Array([here]), PackedFloat64Array([sight]),  # perf-lint: allow alloc one-NPC convenience; the tick ranks through rank_many
+		PackedFloat64Array([hearing]), PackedInt32Array([own_faction]),  # perf-lint: allow alloc one-NPC convenience; the tick ranks through rank_many
 		packed.positions, packed.loudness, packed.factions, cap)[0]
 
 
@@ -275,7 +275,7 @@ static func rank(here: Vector3, sight: float, hearing: float, own_faction: int,
 static func rank_many(from: int, to: int, here: PackedVector3Array, sight: PackedFloat64Array,
 		hearing: PackedFloat64Array, own: PackedInt32Array, positions: PackedVector3Array,
 		loudness: PackedFloat64Array, factions: PackedInt32Array, cap: int) -> Array:
-	var out: Array = []
+	var out: Array = []  # perf-lint: allow alloc the chunk's result; runs on worker threads, so no shared buffer
 	var count := positions.size()
 	var unlimited := cap <= 0
 
@@ -472,7 +472,11 @@ func packed_blockers() -> PackedFloat64Array:
 
 	for b: Dictionary in _blockers:
 		var c: Vector3 = b["center"]
-		out.append_array([c.x, c.y, c.z, b["radius"], b["until"]])
+		out.append(c.x)
+		out.append(c.y)
+		out.append(c.z)
+		out.append(b["radius"])
+		out.append(b["until"])
 
 	return out
 

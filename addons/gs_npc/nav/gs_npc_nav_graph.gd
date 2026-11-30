@@ -38,6 +38,7 @@ var _native: Dictionary = {}
 
 ## Filter signature -> {of, list}: the per-worker copies of [member _native] (see [method find_paths]).
 var _copies: Dictionary = {}
+const _NO_ENTRY: Dictionary = {}
 
 
 ## Point index -> [expires_at, factor]: places where a walker stalled, costed up for everybody until they expire.
@@ -70,7 +71,7 @@ func mark_bad(at: Vector3, until: float, factor: float = 6.0, radius: float = 1.
 		return -1
 
 	var old := float((_bad[index] as Array)[1]) if _bad.has(index) else 1.0
-	_bad[index] = [until, factor]
+	_bad[index] = [until, factor]  # perf-lint: allow alloc once per marked point, not per tick
 	_apply_bad(index, old, factor)
 	return index
 
@@ -93,7 +94,7 @@ func bad_count() -> int:
 func _apply_bad(index: int, old: float, factor: float) -> void:
 	# By object: a copies list starts with the original, which _native holds too, and scaling it
 	# twice gave worker 0 the factor squared and the other workers the factor once.
-	var lists: Dictionary = {}
+	var lists: Dictionary = {}  # perf-lint: allow alloc once per mark or expiry, not per tick
 
 	for key: String in _native:
 		lists[(_native[key] as AStar3D).get_instance_id()] = _native[key]
@@ -292,14 +293,14 @@ func find_paths(queries: Array, workers: int) -> void:
 	data.build_index()
 	_line.prepare(self)
 	var n := GSParallel.resolve_workers(workers) if use_native_search else 0
-	var groups: Array = []
-	var group_of: Dictionary = {}
+	var groups: Array = []  # perf-lint: allow alloc once per path batch; tasks hold its groups until GSParallel returns
+	var group_of: Dictionary = {}  # perf-lint: allow alloc once per path batch
 
 	for q: PathQuery in queries:
 		var key: Variant = q.filter.get_instance_id() if q.filter != null else 0
 		if not group_of.has(key):
 			group_of[key] = groups.size()
-			groups.append([])
+			groups.append([])  # perf-lint: allow alloc one per filter kind in the batch
 		(groups[group_of[key]] as Array).append(q)
 
 	var kept := filter
@@ -314,7 +315,7 @@ func find_paths(queries: Array, workers: int) -> void:
 		# The leg memo is one dictionary, so only an inline run may write it.
 		var legs: Variant = _smooth().leg_memo(self, -1.0) if n <= 0 else null
 		var task := func(c: int) -> Array:
-			var out: Array = []
+			var out: Array = []  # perf-lint: allow alloc one per worker chunk; runs on worker threads
 			for i in range(c * size, mini(group.size(), (c + 1) * size)):
 				var q: PathQuery = group[i]
 				var a := _plan(q.from, q.to, q.snap_radius, q.allow_partial, engines[c])
@@ -484,10 +485,10 @@ func _find_native(from: Vector3, to: Vector3, start: int, goal: int, allow_parti
 func _native_copies(with: GSNpcNavFilter, count: int) -> Array:
 	var original := _native_for(with)
 	var key := _native_key(with)
-	var entry: Dictionary = _copies.get(key, {})
+	var entry: Dictionary = _copies.get(key, _NO_ENTRY)
 
 	if int(entry.get("of", 0)) != original.get_instance_id():
-		entry = {"of": original.get_instance_id(), "list": [original]}
+		entry = {"of": original.get_instance_id(), "list": [original]}  # perf-lint: allow alloc once per new filter signature or rebuilt graph
 		_copies[key] = entry
 
 	var list: Array = entry["list"]
@@ -540,8 +541,8 @@ func _native_for(with: GSNpcNavFilter) -> AStar3D:
 
 
 func _native_key(with: GSNpcNavFilter) -> String:
-	var key := "-" if with == null else "%d|%d|%s|%s" % [with.include_flags, with.exclude_flags, with.avoid_cost, with.area_costs]
-	return key + "|%d|%d" % [data.points.size(), data.edges.size()]
+	var key := "-" if with == null else "%d|%d|%s|%s" % [with.include_flags, with.exclude_flags, with.avoid_cost, with.area_costs]  # perf-lint: allow string_build a few per path batch (one per filter kind), never per NPC
+	return key + "|%d|%d" % [data.points.size(), data.edges.size()]  # perf-lint: allow string_build a few per path batch (one per filter kind), never per NPC
 
 
 ## The nearest point this searcher is allowed to stand on.
@@ -564,12 +565,12 @@ func _passes_index(index: int) -> bool:
 func _search(start: int, goal: int) -> Dictionary:
 	var goal_position := data.points[goal]
 
-	var came_from := {}
-	var cost_so_far := {start: 0.0}
+	var came_from := {}  # perf-lint: allow alloc per repath search; may run on a worker thread, so no shared buffer
+	var cost_so_far := {start: 0.0}  # perf-lint: allow alloc per repath search; may run on a worker thread, so no shared buffer
 
 	var best_node := start
 	var best_heuristic := goal_position.distance_to(data.points[start])
-	var closed := {}
+	var closed := {}  # perf-lint: allow alloc per repath search; may run on a worker thread, so no shared buffer
 
 		# The open list is a binary heap of [priority, index], ordered by priority then push order, so
 		# equal priorities come out as the old linear scan took them. The scan was most of a tick with
@@ -588,7 +589,7 @@ func _search(start: int, goal: int) -> Dictionary:
 		closed[current] = true
 
 		if current == goal:
-			return {"came_from": came_from, "reached": true, "best": goal}
+			return {"came_from": came_from, "reached": true, "best": goal}  # perf-lint: allow alloc per repath search; may run on a worker thread, so no shared buffer
 
 		var here := data.points[current]
 
@@ -629,7 +630,7 @@ func _search(start: int, goal: int) -> Dictionary:
 
 			open.push(new_cost + heuristic, next)
 
-	return {"came_from": came_from, "reached": false, "best": best_node}
+	return {"came_from": came_from, "reached": false, "best": best_node}  # perf-lint: allow alloc per repath search; may run on a worker thread, so no shared buffer
 
 
 ## Whether a path exists at all. Cheaper to ask than to walk the result away.
