@@ -9,7 +9,14 @@ extends RefCounted
 var npc: GSNpcInstance = null
 
 ## Who is running it. The way to reach the world, the senses and the navigation.
-var director: Node = null
+## Setting it reads once which of the optional director methods it has, so a tick asks none.
+var director: Node = null:
+	set(value):
+		director = value
+		_dir_paces = value != null and value.has_method(&"pace_every")
+		_dir_pace_changed = value != null and value.has_method(&"pace_changed")
+		_dir_candidates = value != null and value.has_method(&"candidate_position")
+		_dir_paths = value != null and value.has_method(&"path_toward")
 
 ## Simulated seconds since this brain was attached. Never a wall clock: an NPC that
 ## thought in wall time would move at a different speed on a server under load.
@@ -18,6 +25,15 @@ var age: float = 0.0
 ## The path being walked, if this brain paths at all.
 var path: GSNpcPath = null
 
+## Which optional methods [member director] has, read when it is set.
+var _dir_paces := false
+var _dir_pace_changed := false
+var _dir_candidates := false
+var _dir_paths := false
+
+## The counters a brain that keeps none of its own hands over: [since, owed, every]. Read only.
+const _PACE_START: Array = [0, 0.0, 1]
+
 ## A player's hold on this body (see [GSNpcDrive]); null or inactive means the AI runs. Set by the game.
 ## Taking or letting go of the body tells the spawner, which paces a driven brain's ticks no longer.
 var drive: GSNpcDrive = null:
@@ -25,7 +41,7 @@ var drive: GSNpcDrive = null:
 		var changed := (drive == null) != (value == null)
 		drive = value
 
-		if changed and npc != null and director != null and director.has_method(&"pace_changed"):
+		if changed and npc != null and _dir_pace_changed:
 			director.pace_changed(npc)
 
 
@@ -82,7 +98,7 @@ func think_paced(owed: float) -> int:
 ## The brain's own counters [ticks since its last think, seconds owed, think every], handed to the spawner when
 ## pacing starts.
 func _pace_take() -> Array:
-	return [0, 0.0, 1]
+	return _PACE_START
 
 
 ## The counters handed back when pacing stops, so the brain counts on from them.
@@ -92,7 +108,7 @@ func _pace_give(_since: int, _owed: float, _every: int) -> void:
 
 ## Tells the spawner this brain now thinks every [param every] ticks (set outside its own think).
 func pace_every(every: int) -> void:
-	if npc != null and director != null and director.has_method(&"pace_every"):
+	if npc != null and _dir_paces:
 		director.pace_every(npc, every)
 
 
@@ -176,19 +192,16 @@ func tune_string(key: StringName, fallback: String = "") -> String:
 
 	var raw: Variant = npc.def.meta.get(String(key), null)
 
-	return str(raw) if raw != null else fallback
+	return str(raw) if raw != null else fallback  # perf-lint: allow string_build the caller asked for the tuning value as text
 
 
 ## Where the committed target is, or [param fallback] when there is none.
 ## Asked of the director, not cached: a brain that cached a player's position would chase where they were.
 func target_position(fallback: Vector3 = Vector3.ZERO) -> Vector3:
-	if director == null or npc == null or not npc.has_target():
+	if not _dir_candidates or npc == null or not npc.has_target():
 		return fallback
 
-	if not director.has_method(&"candidate_position"):
-		return fallback
-
-	var found: Variant = director.call(&"candidate_position", npc.target_id)
+	var found: Variant = director.candidate_position(npc.target_id)
 
 	return found if found is Vector3 else fallback
 
@@ -202,8 +215,8 @@ func steer_along_path(to: Vector3, speed: float, delta: float) -> void:
 
 	var goal := to
 
-	if director != null and director.has_method(&"path_toward"):
-		var found: Variant = director.call(&"path_toward", npc, path, to)
+	if _dir_paths:
+		var found: Variant = director.path_toward(npc, path, to)
 
 		if found is Vector3:
 			goal = found

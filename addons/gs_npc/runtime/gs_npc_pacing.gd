@@ -59,7 +59,7 @@ func sync() -> void:
 
 	if native_wanted and not has_native and not _warned:
 		_warned = true
-		GSLog.warn(GSNpcSpawner.CHANNEL, "native think pacing asked for but gs-sim is not loaded; script pacing", {})
+		GSLog.warn(GSNpcSpawner.CHANNEL, "native think pacing asked for but gs-sim is not loaded; script pacing")
 
 	if on == _on and native == _native and verify == _verify:
 		return
@@ -80,7 +80,7 @@ func sync() -> void:
 	_twin = GSNpcPacer.new() if verify else null
 
 	for id in s._npcs:
-		_c(&"add", [id])
+		_c1(&"add", id)
 		var npc: GSNpcInstance = s._npcs[id]
 
 		if _wants(npc):
@@ -92,33 +92,78 @@ func _give_back() -> void:
 
 	for id in s._npcs:
 		var npc: GSNpcInstance = s._npcs[id]
-		var r: PackedFloat64Array = _c(&"row", [id])
+		var r: PackedFloat64Array = _c1(&"row", id)
 
 		if r.size() == 4 and r[3] != 0.0 and npc.brain is GSNpcBrain:
 			(npc.brain as GSNpcBrain)._pace_give(int(r[0]), r[1], int(r[2]))
 
 
-## The argument list of a no-argument pacer call, shared so a tick allocates none.
+## The argument lists of pacer calls, one per arity and filled in place, so a tick allocates none.
+## Emptied again after each call so they hold no packed array a later append would copy.
 const _NO_ARGS: Array = []
+var _a1 := [null]
+var _a2 := [null, null]
+var _a4 := [null, null, null, null]
+var _a5 := [null, null, null, null, null]
+
+
+func _c1(method: StringName, a: Variant) -> Variant:
+	_a1[0] = a
+	var got: Variant = _c(method, _a1)
+	_a1[0] = null
+	return got
+
+
+func _c2(method: StringName, a: Variant, b: Variant) -> Variant:
+	_a2[0] = a
+	_a2[1] = b
+	var got: Variant = _c(method, _a2)
+	_a2.fill(null)
+	return got
+
+
+func _c4(method: StringName, a: Variant, b: Variant, c: Variant, d: Variant) -> Variant:
+	_a4[0] = a
+	_a4[1] = b
+	_a4[2] = c
+	_a4[3] = d
+	var got: Variant = _c(method, _a4)
+	_a4.fill(null)
+	return got
+
+
+func _c5(method: StringName, a: Variant, b: Variant, c: Variant, d: Variant, e: Variant) -> Variant:
+	_a5[0] = a
+	_a5[1] = b
+	_a5[2] = c
+	_a5[3] = d
+	_a5[4] = e
+	var got: Variant = _c(method, _a5)
+	_a5.fill(null)
+	return got
 
 
 # One call on the pacer, checked against the twin in verify mode (bit for bit).
 func _c(method: StringName, args: Array) -> Variant:
-	var got: Variant = _pacer.callv(method, args)
+	var got: Variant = _pacer.callv(method, args)  # perf-lint: allow dynamic_call the pacer is native or script, picked at runtime; verify replays the call on the twin
 
 	if _twin != null:
-		var want: Variant = _twin.callv(method, args)
+		var want: Variant = _twin.callv(method, args)  # perf-lint: allow dynamic_call the script twin replays the same call in verify mode
 		_spawner.pacing_checked += 1
 
 		if var_to_bytes(got) != var_to_bytes(want):
 			_spawner.pacing_mismatches += 1
 
 			if _spawner.pacing_mismatches == 1:
-				GSLog.error(GSNpcSpawner.CHANNEL, "native think pacing differs from the script", {
-					"call": String(method), "args": str(args), "native": str(got), "script": str(want),
-				})
+				_report_mismatch(method, args, got, want)
 
 	return got
+
+
+func _report_mismatch(method: StringName, args: Variant, got: Variant, want: Variant) -> void:
+	GSLog.error(GSNpcSpawner.CHANNEL, "native think pacing differs from the script", {
+		"call": String(method), "args": str(args), "native": str(got), "script": str(want),
+	})
 
 
 static func _wants(npc: GSNpcInstance) -> bool:
@@ -134,10 +179,10 @@ func _toggle(npc: GSNpcInstance, on: bool) -> void:
 
 	if on:
 		var c: Array = brain._pace_take()
-		_c(&"set_paced", [npc.instance_id, true, int(c[0]), float(c[1]), int(c[2])])
+		_c5(&"set_paced", npc.instance_id, true, int(c[0]), float(c[1]), int(c[2]))
 		return
 
-	var old: PackedFloat64Array = _c(&"set_paced", [npc.instance_id, false, 0, 0.0, 1])
+	var old: PackedFloat64Array = _c5(&"set_paced", npc.instance_id, false, 0, 0.0, 1)
 
 	if old.size() == 3 and brain != null:
 		brain._pace_give(int(old[0]), old[1], int(old[2]))
@@ -146,13 +191,13 @@ func _toggle(npc: GSNpcInstance, on: bool) -> void:
 ## A spawned NPC, in the spawner's order (before its brain is attached).
 func added(npc: GSNpcInstance) -> void:
 	if _on:
-		_c(&"add", [npc.instance_id])
+		_c1(&"add", npc.instance_id)
 
 
 ## A removed NPC. Its brain is being let go, so its counters are not handed back.
 func removed(npc: GSNpcInstance) -> void:
 	if _on:
-		_c(&"remove", [npc.instance_id])
+		_c1(&"remove", npc.instance_id)
 
 
 ## [param npc]'s pacing may have changed: a brain attached, or a drive taken or let go. [param retake] reads the
@@ -162,7 +207,7 @@ func changed(npc: GSNpcInstance, retake: bool = false) -> void:
 		return
 
 	var id := npc.instance_id
-	var r: PackedFloat64Array = _c(&"row", [id])
+	var r: PackedFloat64Array = _c1(&"row", id)
 
 	if r.is_empty():
 		return
@@ -203,20 +248,20 @@ func every(npc: GSNpcInstance, n: int) -> void:
 	if looping:
 		_commit_before()
 
-	_c(&"set_every", [id, n])
+	_c2(&"set_every", id, n)
 
 	if looping:
 		_reread()
 
 
 func _commit_before() -> void:
-	_c(&"commit_to", [_cur, false, _thought, _everies])
+	_c4(&"commit_to", _cur, false, _thought, _everies)
 	_thought = PackedInt64Array()
 	_everies = PackedInt64Array()
 
 
 func _reread() -> void:
-	_due = _c(&"due_after", [_cur])
+	_due = _c1(&"due_after", _cur)
 	_owe = _c(&"owed", _NO_ARGS)
 	_q = 0
 
@@ -232,7 +277,7 @@ func think(delta: float, split: Array, gathered: Array) -> void:
 			_call(id, -1.0, delta, split, gathered)
 		return
 
-	_due = _c(&"advance", [delta])
+	_due = _c1(&"advance", delta)
 	_owe = _c(&"owed", _NO_ARGS)
 	_q = 0
 	_thought = PackedInt64Array()
@@ -251,10 +296,10 @@ func think(delta: float, split: Array, gathered: Array) -> void:
 
 		if _cur_changed:
 			_cur_changed = false
-			_c(&"commit_to", [id, true, _thought, _everies])
+			_c4(&"commit_to", id, true, _thought, _everies)
 			_thought = PackedInt64Array()
 			_everies = PackedInt64Array()
-			var r: PackedFloat64Array = _c(&"row", [id])
+			var r: PackedFloat64Array = _c1(&"row", id)
 
 			if not r.is_empty() and _wants(npc) != (r[3] != 0.0):
 				_toggle(npc, _wants(npc))
@@ -263,7 +308,7 @@ func think(delta: float, split: Array, gathered: Array) -> void:
 
 		_cur = 0
 
-	_c(&"settle", [_thought, _everies])
+	_c2(&"settle", _thought, _everies)
 	_thought = PackedInt64Array()
 	_everies = PackedInt64Array()
 

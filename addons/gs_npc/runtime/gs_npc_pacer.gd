@@ -31,6 +31,8 @@ var _looping := false
 
 var _ids := PackedInt64Array()
 var _owe := PackedFloat64Array()
+## id -> new every of the NPCs thought since the last commit; see [method _thought_map].
+var _thought: Dictionary[int, int] = {}
 
 
 func size() -> int:
@@ -70,8 +72,14 @@ func _drop(i: int) -> void:
 	_flags.remove_at(i)
 
 
+## Filled in place: an Array literal converted to a packed one built two arrays per call.
 func _counters(i: int) -> PackedFloat64Array:
-	return PackedFloat64Array([float(_since[i]), _owed[i], float(_every[i])])
+	var out := PackedFloat64Array()
+	out.resize(3)
+	out[0] = float(_since[i])
+	out[1] = _owed[i]
+	out[2] = float(_every[i])
+	return out
 
 
 ## Appends an NPC, unpaced. False when it already has a row.
@@ -212,8 +220,10 @@ func _commit(i: int, thought: Dictionary) -> void:
 		_owed[i] += _delta
 
 
-static func _thought_map(thought: PackedInt64Array, every: PackedInt64Array) -> Dictionary:
-	var map := {}
+## Fills and returns [member _thought], reused each commit; read only until the next call.
+func _thought_map(thought: PackedInt64Array, every: PackedInt64Array) -> Dictionary:
+	var map := _thought
+	map.clear()
 
 	for k in mini(thought.size(), every.size()):
 		map[thought[k]] = every[k]
@@ -283,4 +293,6 @@ func row(id: int) -> PackedFloat64Array:
 	if i < 0:
 		return PackedFloat64Array()
 
-	return PackedFloat64Array([float(_since[i]), _owed[i], float(_every[i]), float(_flags[i] & PACED)])
+	var out := _counters(i)
+	out.append(float(_flags[i] & PACED))
+	return out
