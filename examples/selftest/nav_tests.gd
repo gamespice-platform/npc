@@ -404,3 +404,92 @@ func _walled_link(round_about: bool) -> GSNpcNavBuilder:
 	b.add_link(Vector3(-1.5, 0, 0), Vector3(1.5, 0, 0))
 	b.build(&"walled", "digest")
 	return b
+
+
+## The same builds with the passes in GameSpice Sim and in script: every point, edge and cover spot identical.
+## Skipped (one line) where the library is not installed.
+func _test_nav_builder_native_parity() -> void:
+	_section("navigation builder: native passes match the script")
+
+	# 44 checks either way (CHECKS): with GameSpice Sim the native passes, without it the script fallback when native is asked for.
+	var installed := ClassDB.class_exists(GSNpcNavNativePasses.CLASS)
+	for spacing: float in [2.0, 1.37]:
+		var script_nav := _parity_build(spacing, false, 1, 0.0)
+		var native := _parity_builder(spacing, true, 1)
+		var native_nav := native.build(&"parity", "digest")
+		_check(native.is_native() == installed, "spacing %s: native when GameSpice Sim is installed, else the script" % spacing)
+		_check(script_nav.point_count() > 200 and script_nav.cover_positions.size() > 20,
+			"spacing %s: the parity map has points and cover" % spacing,
+			"%d points, %d cover" % [script_nav.point_count(), script_nav.cover_positions.size()])
+		_parity_compare(script_nav, native_nav, "spacing %s, one worker" % spacing)
+		_parity_compare(script_nav, _parity_build(spacing, true, 4, 0.0), "spacing %s, four workers" % spacing)
+		_parity_compare(script_nav, _parity_build(spacing, true, 1, 0.05), "spacing %s, time-sliced" % spacing)
+		_parity_compare(script_nav, _parity_build(spacing, false, 4, 0.0), "spacing %s, script on four workers" % spacing)
+	_done()
+
+
+func _parity_build(spacing: float, native: bool, workers: int, slice_ms: float) -> GSNpcNavData:
+	var builder := _parity_builder(spacing, native, workers)
+
+	if slice_ms <= 0.0:
+		return builder.build(&"parity", "digest")
+
+	builder.begin(&"parity", "digest")
+	while not builder.step(slice_ms):
+		pass
+	return builder.result()
+
+
+## Floors at two heights, narrow strips, loose sloped points, walls, an overhead desk, a box under the feet, links
+## (one through a wall) and bridged rooms: every branch the passes take, on unround coordinates.
+func _parity_builder(spacing: float, native: bool, workers: int) -> GSNpcNavBuilder:
+	var b := GSNpcNavBuilder.new()
+	b.native_enabled = native
+	b.workers = workers
+	b.log_summary = false
+	b.spacing = spacing
+	b.clearance = 0.55
+	b.cover_range = 1.7
+	b.neighbour_reach = 1.6
+	b.centre_narrow_floors = true
+	b.links_check_obstacles = true
+	b.bridge_gap = 2.5
+	b.obstacle_overhead = 1.8
+	b.add_floor(AABB(Vector3(-20.3, 0, -18.7), Vector3(40.1, 0, 37.9)), 0.0)
+	b.add_floor(AABB(Vector3(-6.1, 0, -4.2), Vector3(9.7, 0, 8.3)), 3.2, GSNpcNavData.AREA_GROUND, GSNpcNavData.Flag.NO_HIDE)
+	for k in 5:
+		b.add_floor(AABB(Vector3(22.0, 0, k * 0.35), Vector3(4.1, 0, 0.35)), 0.1)
+	b.add_floor(AABB(Vector3(28.6, 0, -3.0), Vector3(6.0, 0, 6.0)), 0.0)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var hills := PackedVector3Array()
+	for k in 600:
+		var x := rng.randf_range(-30.0, -21.0)
+		var z := rng.randf_range(-15.0, 15.0)
+		hills.append(Vector3(x, 0.35 * sin(x * 0.7) + 0.2 * cos(z * 0.9), z))
+	b.add_points(hills, 0.8)
+	b.add_points(PackedVector3Array([Vector3(1.0, 0.0, 1.0), Vector3(1.1, 0.05, 1.2)]), 0.5)
+
+	b.add_obstacle(AABB(Vector3(-1.2, 0, -12.5), Vector3(0.4, 3, 15.3)))
+	b.add_obstacle(AABB(Vector3(4.7, 0, 3.3), Vector3(6.2, 2.5, 0.3)))
+	b.add_obstacle(AABB(Vector3(-14.0, 0.9, 6.0), Vector3(2.0, 0.1, 1.2)))
+	b.add_obstacle(AABB(Vector3(8.0, -1.0, -9.0), Vector3(3.0, 0.8, 3.0)))
+	for k in 12:
+		b.add_obstacle(AABB(Vector3(-17.0 + k * 2.9, 0, 11.0 + (k % 3) * 1.3), Vector3(0.9, 1.1, 0.9)))
+
+	b.add_link(Vector3(-2.9, 0, 0.1), Vector3(0.9, 0, 0.1), 0)
+	b.add_link(Vector3(-5.0, 0, 0.0), Vector3(-5.0, 3.2, 0.0), 4)
+	b.add_link(Vector3(-25.0, 0, 0.0), Vector3(-19.0, 0, 0.0), 0, 3.0, 2.0)
+	return b
+
+
+func _parity_compare(want: GSNpcNavData, got: GSNpcNavData, label: String) -> void:
+	_check(got != null, "%s: a result" % label)
+	if got == null:
+		return
+	_check(got.points == want.points, "%s: the same points" % label, "%d vs %d" % [got.points.size(), want.points.size()])
+	_check(got.areas == want.areas and got.flags == want.flags, "%s: the same areas and flags" % label)
+	_check(got.edges == want.edges, "%s: the same edges in the same order" % label, "%d vs %d" % [got.edges.size(), want.edges.size()])
+	_check(got.cover_positions == want.cover_positions and got.cover_normals == want.cover_normals and got.cover_flags == want.cover_flags,
+		"%s: the same cover" % label, "%d vs %d" % [got.cover_positions.size(), want.cover_positions.size()])

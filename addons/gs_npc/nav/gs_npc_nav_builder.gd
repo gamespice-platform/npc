@@ -75,6 +75,14 @@ var workers: int = 1
 ## worker thread turns it off (the log is main-thread) and reads [method link_report] instead.
 var log_summary := true
 
+## Whether the point, edge and cover passes run in GameSpice Sim ([GSNpcNavNativePasses]) when it is installed.
+## Off, or without the library (the web build), they run in the script below; both give the same data.
+## A game exposes it as a cvar so a suspect native build can be ruled out without a rebuild.
+var native_enabled: bool = true
+
+## The native passes while a build runs natively; null for a script build.
+var _native: GSNpcNavNativePasses = null
+
 var _lock := Mutex.new()
 var _cancelled := false
 var _progress := 0.0
@@ -229,9 +237,27 @@ func begin(map_id: StringName, digest: String) -> void:
 	_set_cursor = 0
 	_cursor = 0
 	_edge_total = 0
+	_begin_native()
 	_progress = 0.0
 	_phase = Phase.FLOORS
 	_publish(0.0, "points")
+
+
+## Hands the build to [GSNpcNavNativePasses] when the native passes are on and installed.
+func _begin_native() -> void:
+	if not native_enabled or not GSNpcNavNativePasses.available():
+		_native = null
+		return
+
+	if _native == null:
+		_native = GSNpcNavNativePasses.new()
+
+	_native.begin(self)
+
+
+## Whether this build's passes run in GameSpice Sim.
+func is_native() -> bool:
+	return _native != null
 
 
 ## Runs the build for about [param budget_ms] milliseconds (0 = to the end); returns whether it finished.
@@ -297,6 +323,10 @@ func _first_sample(start: float, size: float) -> float:
 
 
 func _step_floors() -> void:
+	if _native != null:
+		_native.step_floors(self)
+		return
+
 	# One grid column of one floor per call to the loop below, so a time slice can end between columns.
 	while _floor_index < _floors.size():
 		var floor_data: Dictionary = _floors[_floor_index]
@@ -334,6 +364,10 @@ func _step_floors() -> void:
 
 
 func _step_sets() -> void:
+	if _native != null:
+		_native.step_sets(self)
+		return
+
 	while _set_index < _point_sets.size():
 		var set_data: Dictionary = _point_sets[_set_index]
 		var pts: PackedVector3Array = set_data["points"]
@@ -369,6 +403,10 @@ func _place(p: Vector3, area_id: int, point_flags: int, slope: float) -> void:
 
 
 func _step_points() -> void:
+	if _native != null:
+		_native.step_points(self)
+		return
+
 	while _cursor < _positions.size():
 		_nav.add_point(_positions[_cursor], _point_areas[_cursor], _point_flags[_cursor])
 		_cursor += 1
@@ -384,6 +422,10 @@ func _step_points() -> void:
 ## other point. A bucket is `reach` wide, so every possible neighbour is in the three-by-three block
 ## round a point's own.
 func _step_buckets() -> void:
+	if _native != null:
+		_native.step_buckets(self)
+		return
+
 	var reach := spacing * neighbour_reach
 
 	while _cursor < _positions.size():
@@ -410,6 +452,10 @@ const EDGE_BATCH := 64
 func _step_edges() -> void:
 	if _edge_total == 0:
 		_phase = Phase.LINKS
+		return
+
+	if _native != null:
+		_native.step_edges(self)
 		return
 
 	if _worker_count() > 1 and _deadline < 0 and _edge_total >= EDGE_BATCH * 4:
@@ -558,46 +604,10 @@ func _run_chunk(index: int) -> void:
 	_lock.unlock()
 
 
-func _link_end(pair: Array, end: int) -> int:
-	var reach: float = pair[3] if pair.size() > 3 else 0.0
-
-	if reach <= 0.0:
-		return _nav.nearest_point(pair[end], spacing * 2.0)
-
-	var at: Vector3 = pair[end]
-	var tolerance: float = pair[4]
-	return _nav.nearest_point_where(at, reach, func(p: int) -> bool: return absf(_nav.points[p].y - at.y) <= tolerance)
-
-
+## Links and bridges ([GSNpcNavLinks]), then on to cover.
 func _step_links() -> void:
-	while _cursor < _links.size():
-		var pair: Array = _links[_cursor]
-		_cursor += 1
-		var a := _link_end(pair, 0)
-		var b := _link_end(pair, 1)
-
-		if a >= 0 and b >= 0 and a != b and links_check_obstacles and _crosses_obstacle(_positions[a], _positions[b]):
-			_deferred_links.append([a, b, pair])
-		elif a >= 0 and b >= 0 and a != b:
-			_connect_link(a, b, pair)
-		elif a >= 0 and a == b:
-			pass	# both ends snap to one point: nothing to join, and not a miss
-		else:
-			_unlinked += 1
-			if _unlinked_examples.size() < LINK_EXAMPLES:
-				_unlinked_examples.append("%s -> %s" % [pair[0], pair[1]])
-
-		if (_cursor & 63) == 0 and _timed_out():
-			return
-
-	_keep_needed_deferred_links()
-
-	if _unlinked > 0 and log_summary:
-		var report := link_report()
-		GSLog.warn(CHANNEL, "navigation links found no point at one end", report)
-
-	if bridge_gap > 0.0:
-		_bridge_pieces()
+	if not GSNpcNavLinks.step(self):
+		return
 
 	_cursor = 0
 	_phase = Phase.COVER if generate_cover else Phase.DONE
@@ -607,74 +617,15 @@ func _step_links() -> void:
 		_finish()
 
 
-func _connect_link(a: int, b: int, pair: Array) -> void:
-	_nav.connect_points(a, b)
-
-	# Flags are per point and a link is an edge, so the flags land on both ends.
-	var link_flags := int(pair[2]) if pair.size() > 2 else 0
-	if link_flags != 0:
-		_nav.add_flags(a, link_flags)
-		_nav.add_flags(b, link_flags)
-
-
-## A link through an obstacle stays only when it is the one thing joining its two ends: a shortcut through a wall is dropped, a door or lift link the floor plan needs is trusted.
-func _keep_needed_deferred_links() -> void:
-	if _deferred_links.is_empty():
-		return
-
-	var parent := GSNpcNavIndex.pieces(_nav, _positions.size())
-
-	for d: Array in _deferred_links:
-		var a: int = d[0]
-		var b: int = d[1]
-		var pair: Array = d[2]
-
-		if GSNpcNavIndex.piece_of(parent, a) != GSNpcNavIndex.piece_of(parent, b):
-			_connect_link(a, b, pair)
-			GSNpcNavIndex.join_pieces(parent, a, b)
-		else:
-			_unlinked += 1
-			if _unlinked_examples.size() < LINK_EXAMPLES:
-				_unlinked_examples.append("%s -> %s (obstacle)" % [pair[0], pair[1]])
-
-	_deferred_links.clear()
-
-
-## Joins the nearest pairs of points across pieces, shortest first, one join for each pair of pieces.
-func _bridge_pieces() -> void:
-	var parent := GSNpcNavIndex.pieces(_nav, _positions.size())
-
-	var found: Array[Vector3] = []
-
-	for i in _positions.size():
-		for j in _nav.points_within(_positions[i], bridge_gap):
-			if j <= i or GSNpcNavIndex.piece_of(parent, i) == GSNpcNavIndex.piece_of(parent, j):
-				continue
-
-			if absf(_positions[i].y - _positions[j].y) > _rise(_positions[i], _positions[j], _slopes[i], _slopes[j]):
-				continue
-
-			if not _crosses_obstacle(_positions[i], _positions[j]):
-				found.append(Vector3(_positions[i].distance_to(_positions[j]), i, j))
-
-	found.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x or (a.x == b.x and (a.y < b.y or (a.y == b.y and a.z < b.z))))
-	var bridged := 0
-
-	for pair in found:
-		if GSNpcNavIndex.piece_of(parent, int(pair.y)) != GSNpcNavIndex.piece_of(parent, int(pair.z)):
-			_nav.connect_points(int(pair.y), int(pair.z))
-			GSNpcNavIndex.join_pieces(parent, int(pair.y), int(pair.z))
-			bridged += 1
-
-	if bridged > 0 and log_summary:
-		GSLog.debug(CHANNEL, "navigation pieces bridged", {"bridges": bridged, "gap": bridge_gap})
-
-
 func _step_cover() -> void:
 	var total := _nav.points.size()
 
 	if total == 0:
 		_finish()
+		return
+
+	if _native != null:
+		_native.step_cover(self, total)
 		return
 
 	if _cover_cells.is_empty() and not _obstacles.is_empty():
@@ -722,6 +673,8 @@ func _apply_cover() -> void:
 
 
 func _finish() -> void:
+	if _native != null:
+		_native.clear()
 	_phase = Phase.DONE
 	_publish(1.0, "done")
 
@@ -771,6 +724,9 @@ func _blocked(p: Vector3) -> bool:
 ## Sampled, not solved: all that matters is that no sample sits inside, and the samples are
 ## closer than any body that could fit through, at generation-time cost only.
 func _crosses_obstacle(a: Vector3, b: Vector3) -> bool:
+	if _native != null:
+		return _native.crosses(a, b)
+
 	# Floor-divided, minimum two: a short edge still gets its midpoint. Rounding up added samples
 	# on ramp edges that land in the under-feet band of a box beside the ramp and split the ground.
 	var steps := maxi(int(a.distance_to(b) / maxf(spacing * 0.5, 0.1)), 2)
