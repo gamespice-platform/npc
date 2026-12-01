@@ -53,9 +53,12 @@ static func forget_legs(g: GSNpcNavGraph) -> void:
 ## [AStar3D], so whatever rebuilds the native graph (a new filter, flags, links) forgets it too.
 static func leg_memo(g: GSNpcNavGraph, corridor: float) -> Variant:
 	if not g.memo_legs or not g.use_native_search or not g.is_ready():
+		# Off for the same reason: an answer that changes under a fixed filter cannot come from a snapshot either.
+		g._line.unbind()
 		return null
 
 	var astar := g._native_for(g.filter)
+	g._line.bind(g, astar)
 	var key := &"gs_legs" if corridor < 0.0 else StringName("gs_legs_%s" % corridor)
 	var memo: Dictionary = astar.get_meta(key, {})
 

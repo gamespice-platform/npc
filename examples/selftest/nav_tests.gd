@@ -362,7 +362,55 @@ func _test_nav_graph() -> void:
 
 	var nowhere := graph.find_path(from, Vector3(500, 0, 500), 3.0)
 	_check(nowhere.is_empty(), "a goal off the graph gives no path at all")
+	_nav_line_native(graph)
 	_done()
+
+
+# The straight-line walk: native (gs-sim GSSimNavLine) exactly when the library is loaded, and the same answer
+# as the script walk either way, centre line and flanks, over seeded legs round the wall.
+func _nav_line_native(graph: GSNpcNavGraph) -> void:
+	graph._line.bind(graph, graph._native_for(graph.filter))
+	_check(
+		graph._line.is_native(graph) == GSNpcNavLine.native_available(),
+		"the straight-line walk is native exactly when the library is loaded",
+		"native %s" % graph._line.is_native(graph)
+	)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1302
+	var legs := 1500
+	var ends := PackedVector3Array()
+	var corridors := PackedFloat64Array()
+
+	for i in legs:
+		ends.append(Vector3(rng.randf_range(-13.0, 13.0), 0.0, rng.randf_range(-13.0, 13.0)))
+		ends.append(Vector3(rng.randf_range(-13.0, 13.0), 0.0, rng.randf_range(-13.0, 13.0)))
+		corridors.append(-1.0 if i % 3 == 0 else rng.randf_range(0.2, 2.0))
+
+	var walked := PackedByteArray()
+	walked.resize(legs * 2)
+
+	for i in legs:
+		walked[i * 2] = 1 if graph.can_walk_straight(ends[i * 2], ends[i * 2 + 1], corridors[i]) else 0
+		walked[i * 2 + 1] = 1 if graph.can_walk_flanked(ends[i * 2], ends[i * 2 + 1], corridors[i], 0.35, 0.5) else 0
+
+	graph._unbind_line()
+	_check(not graph._line.is_native(graph), "and unbinding puts the script back")
+	var differ := 0
+	var open := 0
+
+	for i in legs:
+		var straight := graph.can_walk_straight(ends[i * 2], ends[i * 2 + 1], corridors[i])
+		var flanked := graph.can_walk_flanked(ends[i * 2], ends[i * 2 + 1], corridors[i], 0.35, 0.5)
+		open += 1 if straight else 0
+		differ += 1 if (walked[i * 2] == 1) != straight else 0
+		differ += 1 if (walked[i * 2 + 1] == 1) != flanked else 0
+
+	_check(
+		differ == 0 and open > 0 and open < legs,
+		"the walk gives the script's answer on every leg, straight and flanked",
+		"%d of %d differ, %d open" % [differ, legs * 2, open]
+	)
 
 
 ## Whether any leg of a path enters a box.

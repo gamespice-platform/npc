@@ -310,6 +310,8 @@ func find_paths(queries: Array, workers: int) -> void:
 	for group: Array in groups:
 		filter = (group[0] as PathQuery).filter
 		var engines: Array = _native_copies(filter, maxi(n, 1)) if use_native_search else [null]
+		# Here, before the tasks start: the walker loads its snapshot on first use, which a worker may not.
+		_bind_line(engines[0])
 		var chunks := mini(engines.size(), group.size())
 		var size := ceili(float(group.size()) / chunks)
 		# The leg memo is one dictionary, so only an inline run may write it.
@@ -654,6 +656,24 @@ var straight_width_ratio: float = 0.75:
 ## raycast, so the corridor is sampled; see [GSNpcNavLine].
 func can_walk_straight(a: Vector3, b: Vector3, corridor: float = -1.0) -> bool:
 	return _line.can_walk_straight(self, a, b, corridor)
+
+
+## [method can_walk_straight] (this class's, not a subclass's) on the centre line and on both flanks [param flank]
+## metres to each side in the ground plane: a body, not a line. A leg under [param min_length] across tests the centre only.
+## One native call for all three when GameSpice Sim answers for this filter.
+func can_walk_flanked(a: Vector3, b: Vector3, corridor: float, flank: float, min_length: float) -> bool:
+	return _line.can_walk_flanked(self, a, b, corridor, flank, min_length)
+
+
+## Points the straight-line walk at the native walker for the current filter ([param astar] its native search).
+func _bind_line(astar: AStar3D) -> void:
+	_line.bind(self, astar)
+
+
+## Back to the script walk until the next search or smoothing binds the native one again. A subclass that
+## drops [member _native] (its links or flags changed) calls it, so a stale snapshot never answers.
+func _unbind_line() -> void:
+	_line.unbind()
 
 
 func _crosses_cut(a: Vector3, b: Vector3) -> bool:
