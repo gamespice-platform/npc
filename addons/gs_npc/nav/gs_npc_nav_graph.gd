@@ -685,19 +685,10 @@ func find_smooth_path(
 	allow_partial: bool = false,
 	horizon: int = 0
 ) -> PackedVector3Array:
-	var t0 := Time.get_ticks_usec()
 	var path := find_path(from, to, snap_radius, allow_partial)
-	var t1 := Time.get_ticks_usec()
-	var r := path
 	if path.size() > 2:
-		r = smooth_path(path, -1.0, 8, horizon)
-	var t2 := Time.get_ticks_usec()
-	var T: Dictionary = Engine.get_meta(&"T", {})
-	T["find_us"] = T.get("find_us", 0) + t1 - t0
-	T["smooth_us"] = T.get("smooth_us", 0) + t2 - t1
-	T["n"] = T.get("n", 0) + 1
-	Engine.set_meta(&"T", T)
-	return r
+		return smooth_path(path, -1.0, 8, horizon)
+	return path
 
 
 func describe() -> Dictionary:
