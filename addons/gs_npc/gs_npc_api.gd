@@ -9,5 +9,6 @@ extends RefCounted
 # 6: GSNpcInstance.blind_for/blind_until, add_sight_blocker. 7: GSNpcDrive, brain.drive, _npc_driven.
 # 8: GSNpcNavBuilder native passes (gs-sim GSSimNavBuild): native_enabled, is_native, static native_nav.
 # 9: GSNpcNavGraph.can_walk_flanked, GSNpcNavLine native walk (gs-sim GSSimNavLine): bind, unbind, is_native, script_walk.
-const LEVEL := 9
+# 10: GSNpcSpawner.count_near_each; GSNpcProximity (count_within, static native: gs-sim GSSimCrowdGrid.count_within).
+const LEVEL := 10
 const OLDEST := 1

@@ -157,11 +157,12 @@ var pacing_mismatches: int = 0
 
 
 # The helpers by path, not by name: each names this class back, and a script loop stays in memory
-# for good (Godot 4.7). Their classes: GSNpcPathing, GSNpcPacing, GSNpcPerception, GSNpcSpawning.
+# for good (Godot 4.7). Their classes: GSNpcPathing, GSNpcPacing, GSNpcPerception, GSNpcSpawning, GSNpcProximity.
 var _pathing: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_pathing.gd").new(self)
 var _pacing: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_pacing.gd").new(self)
 var _perception: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_perception.gd").new(self)
 var _spawning: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_spawning.gd").new(self)
+var _proximity: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_proximity.gd").new(self)
 
 ## Instance id -> GSNpcInstance.
 var _npcs: Dictionary = {}
@@ -726,16 +727,13 @@ func npcs_of(owner_id: StringName) -> Array[GSNpcInstance]:
 
 ## Live NPCs within [param radius] of [param point]. For an explosion, or a director.
 func npcs_near(point: Vector3, radius: float) -> Array[GSNpcInstance]:
-	var out: Array[GSNpcInstance] = []  # perf-lint: allow alloc the caller keeps the list it asked for
-	var radius_sq := radius * radius
+	return _proximity.npcs_near(point, radius)
 
-	for id in _npcs:
-		var npc: GSNpcInstance = _npcs[id]
 
-		if npc.is_alive() and npc.position().distance_squared_to(point) <= radius_sq:
-			out.append(npc)
-
-	return out
+## How many live NPCs are within [param radius] of each of [param points], in order: npcs_near's size for each, to the
+## bit, from one read of every position (native with gs-sim; [GSNpcProximity]). The array is reused by the next call.
+func count_near_each(points: PackedVector3Array, radius: float) -> PackedInt32Array:
+	return _proximity.count_near_each(points, radius)
 
 
 ## Simulated seconds this spawner has run for. What a director's pacing counts in.

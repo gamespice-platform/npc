@@ -67,6 +67,7 @@ Profiles: `GSNpcProfiles` (the `npc` kind) offers `profile_schemas()`, so gs-cor
 - `find_path` searches with `AStar3D` (one per filter signature); the script A* is the reference (`use_native_search = false`) and must find paths as short. [navigation](docs/navigation.md#at-scale)
 - `can_walk_straight` probes no wider than 0.75 spacings; a stuck follower calls `GSNpcPath.go_rough` for unsmoothed corners; `smooth_horizon` limits smoothing to a path's head. [navigation](docs/navigation.md#at-scale)
 - `can_walk_straight` answers natively (gs-sim `GSSimNavLine`) only for the filter bound by `find_paths` or the leg memo; the snapshot hangs on that filter's `AStar3D`, so a subclass that drops `_native` calls `_unbind_line()`. The script walk is the specification. [navigation](docs/navigation.md#at-scale)
+- `count_near_each` must equal `npcs_near(point, radius).size()` per point, to the bit: gs-sim `GSSimCrowdGrid.count_within` widens the f32 squared distance to f64 as Godot does; `GSNpcProximity.count_within` is the specification, `GSNpcProximity.native` the switch.
 - The spawner holds what it loads; a host calls `warm()` at map load. `face()` skips a non-finite or immovable position. [runtime](docs/runtime.md#a-kinds-resources-are-loaded-once-and-held)
 - `PackedInt32Array` in a dictionary or array is a copy; append through a local and write it back. [history](docs/history.md)
 

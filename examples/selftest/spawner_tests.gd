@@ -231,6 +231,71 @@ func _test_drive() -> void:
 	_done()
 
 
+## The threat count a director asks for: count_near_each gives npcs_near(point, radius).size() for every point, and the
+## native count gives the script's to the bit on seeded points, edges included; native exactly when the library has it.
+func _test_count_near() -> void:
+	_section("count near each")
+
+	var open := _limits()
+	open.world_budget = 0
+	open.per_kind_cap = 0
+	open.burst_cap = 0
+	var spawner := _spawner(open)
+	spawner.spawn_group(&"walker", Vector3.ZERO, 12, 6.0)
+	spawner.spawn_group(&"walker", Vector3(20, 0, 0), 6, 3.0)
+	var native_before := GSNpcProximity.native
+	var has_native := ClassDB.class_exists(&"GSSimCrowdGrid") and ClassDB.class_has_method(&"GSSimCrowdGrid", &"count_within")
+	_check((spawner._proximity.native_counter() != null) == has_native, "the count is native exactly when the library has it",
+		"native %s" % (spawner._proximity.native_counter() != null))
+
+	var points := PackedVector3Array([Vector3.ZERO, Vector3(20, 0, 0), Vector3(10, 0, 0), Vector3(200, 0, 0)])
+	var differ := 0
+	var seen := 0
+
+	for native: bool in [true, false]:
+		GSNpcProximity.native = native
+
+		for radius: float in [0.0, 4.0, 9.5, 30.0]:
+			var counts := spawner.count_near_each(points, radius)
+			for i in points.size():
+				var want := spawner.npcs_near(points[i], radius).size()
+				seen += want
+				differ += 0 if i < counts.size() and counts[i] == want else 1
+
+	GSNpcProximity.native = native_before
+	_check(differ == 0 and seen > 0, "count_near_each gives npcs_near's size for every point, native and script",
+		"%d of 32 differ, %d seen" % [differ, seen])
+	spawner.queue_free()
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4111
+	var at := PackedVector3Array()
+	var probes := PackedVector3Array()
+	for i in 400:
+		at.append(Vector3(rng.randf_range(-30.0, 30.0), rng.randf_range(-2.0, 2.0), rng.randf_range(-30.0, 30.0)))
+	for i in 64:
+		probes.append(Vector3(rng.randf_range(-30.0, 30.0), rng.randf_range(-2.0, 2.0), rng.randf_range(-30.0, 30.0)))
+	# On the edge: one probe exactly a radius from a point, where f32 against f64 rounding would show.
+	probes.append(at[0] + Vector3(7.25, 0, 0))
+
+	var script_counts := GSNpcProximity.count_within(probes, at, 7.25, PackedInt32Array())
+	var total := 0
+	for c in script_counts:
+		total += c
+
+	if not has_native:
+		_check(total > 0 and script_counts[probes.size() - 1] >= 1, "without the library the script counts (no native to compare)",
+			"%d counted" % total)
+		_done()
+		return
+
+	var counter: Variant = ClassDB.instantiate(&"GSSimCrowdGrid")
+	var native_counts: PackedInt32Array = counter.count_within(probes, at, 7.25)
+	_check(native_counts == script_counts and total > 0, "the native count gives the script's on 65 seeded points, edge included",
+		"%d counted, sizes %d/%d" % [total, native_counts.size(), script_counts.size()])
+	_done()
+
+
 func _test_think_split() -> void:
 	_section("split think")
 
