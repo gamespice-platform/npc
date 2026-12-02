@@ -275,8 +275,20 @@ func nearest_point_where(p: Vector3, radius: float, accept: Callable) -> int:
 
 	_ensure_index()
 
-	var pts := points
 	var check := accept.is_valid()
+
+	if _native_points != null and GSNpcNavBuilder.native_nav:
+		if not check:
+			return _native_points.nearest(p, limit)
+
+		# Nearest first, ties by index: the first one accepted is the answer the loops below give.
+		for i: int in _native_points.ranked(p, limit):
+			if bool(accept.call(i)):
+				return i
+
+		return -1
+
+	var pts := points
 
 	var cell := _bucket_size
 	var x0 := floori((p.x - limit) / cell)
@@ -356,6 +368,7 @@ func build_index() -> void:
 ## [member points] in place: [method add_point] and [method validate] already do.
 func invalidate_index() -> void:
 	_buckets.clear()
+	_native_points = null
 	_indexed_count = -1
 
 
@@ -367,6 +380,19 @@ var _bucket_size: float = 4.0
 var _bucket_min := Vector2i.ZERO
 var _bucket_max := Vector2i(-1, -1)
 var _indexed_count: int = -1
+
+## GameSpice Sim's copy of the bucket index (a `GSSimNavPoints`), built beside it; null: the script answers.
+## [method nearest_point_where] asks it while [member GSNpcNavBuilder.native_nav] (cvar npc_native_nav) is on.
+var _native_points: Variant = null
+
+const NATIVE_POINTS := &"GSSimNavPoints"
+
+
+## Whether [method nearest_point_where] answers in gs-sim: its library is loaded and npc_native_nav is on.
+## The same index to the bit either way; the script loops are the specification and the web build's path.
+func is_native_index() -> bool:
+	_ensure_index()
+	return _native_points != null and GSNpcNavBuilder.native_nav
 
 
 func _ensure_index() -> void:
@@ -386,6 +412,14 @@ func _ensure_index() -> void:
 		bucket.append(i)
 		# Written back: a PackedInt32Array out of a Dictionary is a copy.
 		_buckets[key] = bucket
+
+	_native_points = null
+
+	if ClassDB.class_exists(NATIVE_POINTS):
+		var native: Object = ClassDB.instantiate(NATIVE_POINTS)
+
+		if bool(native.call(&"build", points, _bucket_size)):
+			_native_points = native
 
 	_indexed_count = points.size()
 

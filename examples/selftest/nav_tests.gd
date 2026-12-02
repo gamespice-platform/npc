@@ -481,6 +481,55 @@ func _test_nav_builder_native_parity() -> void:
 	_done()
 
 
+## GSNpcNavData.nearest_point_where in gs-sim (GSSimNavPoints) against the script loops: the same index on seeded
+## points with lattice ties and duplicates, every radius branch (bucket walk and full scan), with and without a
+## predicate. 4 checks either way (CHECKS); without the library the script answers both sides.
+func _test_nav_points_native_parity() -> void:
+	_section("navigation data: native nearest point matches the script")
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var data := GSNpcNavData.new()
+	data.grid_spacing = 0.9
+	var pts := PackedVector3Array()
+	for k in 900:
+		if k % 7 == 0:
+			pts.append(Vector3(float(k % 5) * 0.9, 0.0, float(floori(k / 5.0) % 5) * 0.9))
+		else:
+			pts.append(Vector3(rng.randf_range(-21.3, 19.7), rng.randf_range(0.0, 3.1), rng.randf_range(-18.1, 22.9)))
+	data.points = pts
+	data.invalidate_index()
+
+	var installed := ClassDB.class_exists(GSNpcNavData.NATIVE_POINTS)
+	_check(data.is_native_index() == installed, "native nearest point exactly when GameSpice Sim is installed",
+		"native %s" % data.is_native_index())
+
+	var odd := func(i: int) -> bool: return i % 3 != 0
+	var plain_off := 0
+	var picky_off := 0
+	var found := 0
+	for q in 1500:
+		var p := Vector3(rng.randf_range(-25.0, 25.0), rng.randf_range(-0.5, 3.5), rng.randf_range(-23.0, 27.0))
+		var radius: float = [-1.0, 0.45, 1.3, 3.7, 400.0][q % 5]
+		var native_plain := data.nearest_point(p, radius)
+		var native_picky := data.nearest_point_where(p, radius, odd)
+		GSNpcNavBuilder.native_nav = false
+		var script_plain := data.nearest_point(p, radius)
+		var script_picky := data.nearest_point_where(p, radius, odd)
+		GSNpcNavBuilder.native_nav = true
+		plain_off += int(native_plain != script_plain)
+		picky_off += int(native_picky != script_picky)
+		found += int(script_plain >= 0)
+	_check(plain_off == 0 and found > 300 and found < 1500, "nearest_point: the same index on 1500 seeded queries",
+		"%d differ, %d found" % [plain_off, found])
+	_check(picky_off == 0, "nearest_point_where with a predicate: the same index", "%d differ" % picky_off)
+
+	GSNpcNavBuilder.native_nav = false
+	_check(not data.is_native_index(), "npc_native_nav off answers in script")
+	GSNpcNavBuilder.native_nav = true
+	_done()
+
+
 func _parity_build(spacing: float, native: bool, workers: int, slice_ms: float) -> GSNpcNavData:
 	var builder := _parity_builder(spacing, native, workers)
 
