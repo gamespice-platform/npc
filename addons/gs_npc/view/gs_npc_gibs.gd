@@ -83,13 +83,16 @@ static func _longest_edge(p: PackedVector3Array, a: int, b: int, c: int) -> floa
 static func collapse_bone(sk: Skeleton3D, model: Node, root: int, grow := 2.0) -> void:
 	var meshes: Array = []
 	var reused: Array = []
+	# The bones already collapsed pose the "before" side of the cut, so they are part of what it depends on.
+	var earlier: Array = sk.get_meta(COLLAPSED, [])
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		if mi.mesh is ArrayMesh and mi.skin != null:
 			# A whole body of a kind cuts the same way: the first cut's mesh serves the rest, so a
-			# sever stops being two script skinning passes over every vertex (about 8 ms each).
-			var key := "" if mi.has_meta(PRISTINE) else "%d|%d" % [mi.mesh.get_instance_id(), root]
-			if key != "" and _collapse_cache.has(key):
+			# sever stops being two script skinning passes over every vertex (about 8 ms each). A
+			# body's mesh after a cut is itself a cached mesh, so a second limb off keys the same way.
+			var key := "%d|%d|%s" % [mi.mesh.get_instance_id(), root, earlier]
+			if _collapse_cache.has(key):
 				reused.append([mi, _collapse_cache[key]])
 				continue
 			var before := []
@@ -102,7 +105,8 @@ static func collapse_bone(sk: Skeleton3D, model: Node, root: int, grow := 2.0) -
 	sk.set_meta(COLLAPSED, gone)
 	for entry in reused:
 		var mi: MeshInstance3D = entry[0]
-		mi.set_meta(PRISTINE, mi.mesh)
+		if not mi.has_meta(PRISTINE):
+			mi.set_meta(PRISTINE, mi.mesh)
 		if entry[1] != null:
 			mi.mesh = entry[1]
 	for entry in meshes:
@@ -134,10 +138,9 @@ static func collapse_bone(sk: Skeleton3D, model: Node, root: int, grow := 2.0) -
 			dst.surface_set_material(s, mat)
 		if changed:
 			mi.mesh = dst
-		if entry[2] != "":
-			if _collapse_cache.size() >= COLLAPSE_CACHE_MAX:
-				_collapse_cache.clear()
-			_collapse_cache[entry[2]] = dst if changed else null
+		if _collapse_cache.size() >= COLLAPSE_CACHE_MAX:
+			_collapse_cache.clear()
+		_collapse_cache[entry[2]] = dst if changed else null
 
 
 ## The direction a limb runs from its joint: away from its parent (the way [method spawn_gib] faces its cut), else toward its first child.
@@ -572,10 +575,16 @@ static func sever(sk: Skeleton3D, model: Node, key: String, limb: StringName, d:
 	if root < 0:
 		return Vector3.INF
 	var joint := sk.global_transform * sk.get_bone_global_pose(root).origin
+	var cost := GSFrameCost.now()
 	if not silent:
 		spawn_gib(sk, model, key, root, limb, d, joint, impulse)
+		GSFrameCost.add(&"gs_npc.gibs.gib", cost)
+		cost = GSFrameCost.now()
 	collapse_bone(sk, model, root)
+	GSFrameCost.add(&"gs_npc.gibs.collapse", cost)
+	cost = GSFrameCost.now()
 	add_stump(sk, root, d, not silent and GSNpcGore.spray_enabled())
+	GSFrameCost.add(&"gs_npc.gibs.stump", cost)
 	return joint
 
 
