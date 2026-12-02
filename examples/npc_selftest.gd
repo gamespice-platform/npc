@@ -5,7 +5,7 @@ extends "res://examples/selftest/path_worker_tests.gd"
 ## a graph that joins a walkway to the floor below, a reclaim that deletes what is chasing someone. Real nodes, real tree.
 
 
-const CHECKS := 243 + 23 + 15 + 6 + 3 + 4 + 4 + 3 + 13 + 4 + 2 + 11 + 3 + 3 + 3 + 2 + 3 + 2 + 3 + 2 + 11 + 4 + 2 + 2 + 8 + 5 + 8 + 2 + 4 + 1 + 1 + 5 + 6 + 2 + 45 + 3 + 3 + 4
+const CHECKS := 243 + 23 + 15 + 6 + 3 + 4 + 4 + 3 + 13 + 4 + 2 + 11 + 3 + 3 + 3 + 2 + 3 + 2 + 3 + 2 + 11 + 4 + 2 + 2 + 8 + 5 + 8 + 2 + 4 + 1 + 1 + 5 + 6 + 2 + 45 + 3 + 3 + 4 + 2
 
 ## Sections entered against sections that ran to their last line. A runtime error inside a section aborts that
 ## function and nothing says so; a section that bailed early after a failed guard counts as unfinished on purpose.
@@ -762,4 +762,12 @@ func _check_limb_cut() -> void:
 		tris = (gib.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	_check(gib != null and tris == 2, "limb_mesh keeps the part of a straddling triangle on the limb side", "%d triangles" % tris)
 	_check(gib != null and lowest > -0.0001, "and ends it flat at the joint plane", "lowest y %.3f" % lowest)
+	# prebake caches the cut and leaves the body whole.
+	var defs := {&"leg": {"bones": ["b"]}, &"none": {"bones": ["missing"]}}
+	var baked := GSNpcGibs.prebake(sk, model, "selftest_bake", defs)
+	var collapse_key := "%d|%d|%s" % [src.get_instance_id(), 1, []]
+	_check(baked == 1 and GSNpcGibs._mesh_cache.has("selftest_bake/leg#%d" % src.get_instance_id()) \
+		and GSNpcGibs._collapse_cache.has(collapse_key), "prebake caches a limb's gib and its collapse", "%d baked" % baked)
+	_check(mi.mesh == src and sk.get_bone_pose_scale(1) == Vector3.ONE and not sk.has_meta(GSNpcGibs.COLLAPSED),
+		"and leaves the body whole")
 	model.free()

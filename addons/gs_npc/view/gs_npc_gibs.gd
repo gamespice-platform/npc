@@ -588,6 +588,28 @@ static func sever(sk: Skeleton3D, model: Node, key: String, limb: StringName, d:
 	return joint
 
 
+## Cuts each limb of [param defs] once on a warm body under the loading cover, so the first kill of a kind finds its
+## gib mesh and its one-limb collapse cached instead of skinning every vertex in its frame (gs_npc.gibs.gib/.collapse,
+## 19-27 ms on staging02). [param key_prefix] is the one the body's [method sever] calls pass ("<prefix>/<limb>"). The
+## body is whole again after; a cut not baked (a later second limb, a cleared cache) still runs in its frame.
+## Returns the limbs baked.
+static func prebake(sk: Skeleton3D, model: Node, key_prefix: String, defs: Dictionary) -> int:
+	var earlier: Array = sk.get_meta(COLLAPSED, []) if sk != null else []
+	if sk == null or model == null or not earlier.is_empty():
+		return 0
+	var baked := 0
+	for limb: Variant in defs:
+		var bones: Array = (defs[limb] as Dictionary).get("bones", []) if defs[limb] is Dictionary else []
+		var root := sk.find_bone(String(bones[0])) if not bones.is_empty() else -1
+		if root < 0:
+			continue
+		limb_mesh(sk, model, root, "%s/%s" % [key_prefix, limb])  # perf-lint: allow string_build once per limb, under the loading cover
+		collapse_bone(sk, model, root)
+		restore(sk, model)
+		baked += 1
+	return baked
+
+
 static func live_free(n: Node) -> void:
 	if n != null:
 		n.queue_free()
