@@ -14,5 +14,6 @@ extends RefCounted
 # 12: GSNpcGibs.prebake (a body's limb cuts cached under the loading cover).
 # 13: GSNpcNavPieces (a native search's pieces: filtered plans skip unreachable goals).
 # 14: GSNpcNavGraph.reaching, _pieces_reached; GSNpcNavPieces.grouped, groups_of (partial ends read pieces, not rings).
-const LEVEL := 14
+# 15: GSNpcNavNativeSearch (a filter's AStar3D searched in gs-sim GSSimNavSearch under npc_native_nav).
+const LEVEL := 15
 const OLDEST := 1

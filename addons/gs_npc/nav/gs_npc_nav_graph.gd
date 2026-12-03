@@ -106,6 +106,7 @@ func _apply_bad(index: int, old: float, factor: float) -> void:
 	for astar: AStar3D in lists.values():
 		if astar.has_point(index):
 			astar.set_point_weight_scale(index, astar.get_point_weight_scale(index) / old * factor)
+			GSNpcNavNativeSearch.sync_weight(astar, index)
 
 
 func _init(p_data: GSNpcNavData = null) -> void:
@@ -232,6 +233,7 @@ func find_path(
 	allow_partial: bool = false
 ) -> PackedVector3Array:
 	var astar: AStar3D = _native_for(filter) if use_native_search and is_ready() else null
+	GSNpcNavNativeSearch.prepare(astar)
 	var answer := _plan(from, to, snap_radius, allow_partial, astar)
 	last_partial = answer.partial
 	searches += answer.searches
@@ -300,6 +302,7 @@ func find_paths(queries: Array, workers: int) -> void:
 		var engines: Array = _native_copies(filter, maxi(n, 1)) if use_native_search else [null]
 		# Here, before the tasks start: the walker loads its snapshot on first use, which a worker may not.
 		_bind_line(engines[0])
+		GSNpcNavNativeSearch.prepare(engines[0], engines)
 		var chunks := mini(engines.size(), group.size())
 		var size := ceili(float(group.size()) / chunks)
 		# The leg memo is one dictionary, so only an inline run may write it.
@@ -446,7 +449,7 @@ func _plan_script(from: Vector3, to: Vector3, start: int, goal_in: int, allow_pa
 ## already snapped, distinct and in one component (or a filter is set).
 func _find_native(from: Vector3, to: Vector3, start: int, goal: int, allow_partial: bool, astar: AStar3D, answer: PathAnswer) -> void:
 	var out := PackedVector3Array()
-	var chain := astar.get_id_path(start, goal, allow_partial)
+	var chain := GSNpcNavNativeSearch.id_path(astar, start, goal, allow_partial)
 
 	if chain.is_empty() or chain[0] != start:
 		answer.failures += 1
