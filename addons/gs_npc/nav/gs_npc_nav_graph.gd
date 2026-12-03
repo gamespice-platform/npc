@@ -196,16 +196,17 @@ func connected(a: int, b: int) -> bool:
 
 ## The point in [param start]'s piece of the graph nearest [param to]: where a partial path to
 ## an unreachable goal ends. The same point a full search would have stopped at, found without
-## searching everything the start can reach.
-func _nearest_in_component(start: int, to: Vector3) -> int:
+## searching everything the start can reach. [param pieces] ([GSNpcNavPieces]), when given, stands in for [method connected].
+func _nearest_in_component(start: int, to: Vector3, pieces: PackedInt32Array = PackedInt32Array()) -> int:
 	var radius := maxf(data.spacing(), 1.0) * 2.0
+	var own := pieces[start] if not pieces.is_empty() else -1
 
 	while radius < 4096.0:
 		var best := -1
 		var best_sq := INF
 
 		for index in data.points_within(to, radius):
-			if not connected(start, index):
+			if (pieces[index] != own) if own >= 0 else not connected(start, index):
 				continue
 
 			if filter != null and not filter.passes(data.area_of(index), data.flags_of(index)):
@@ -363,29 +364,14 @@ func _plan(from: Vector3, to: Vector3, snap_radius: float, allow_partial: bool, 
 		answer.points = out
 		return answer
 
-	# A goal in another piece of the graph cannot be reached, and finding that out by search
-	# visits every point the start can reach. Straight to the partial answer instead.
-	if filter == null and not _component.is_empty() and not connected(start, goal):
+	# A goal in another piece cannot be reached, and a search finds that out by visiting all the start reaches.
+	# A filter cuts pieces connected() cannot see: the native search's own pieces (a stand-in's unreachable post was 27 ms).
+	var pieces := GSNpcNavPieces.of(astar, data.points.size()) if filter != null and astar != null else PackedInt32Array()
+	if (filter == null and not _component.is_empty() and not connected(start, goal)) or (not pieces.is_empty() and pieces[start] != pieces[goal]):
 		answer.failures += 1
 
-		if not allow_partial:
-			return answer
-
-		var nearest := _nearest_in_component(start, to)
-
-		if nearest == start:
-			return answer
-
-		var inner := _plan(from, data.points[nearest], snap_radius, false, astar)
-		answer.searches += inner.searches
-		answer.failures += inner.failures
-		answer.partial = true
-		var partial := inner.points
-
-		if partial.size() > 0:
-			partial.remove_at(partial.size() - 1)
-
-		answer.points = partial
+		if allow_partial:
+			_plan_partial(from, start, _nearest_in_component(start, to, pieces), snap_radius, astar, answer)
 		return answer
 
 	if astar != null:
@@ -394,6 +380,25 @@ func _plan(from: Vector3, to: Vector3, snap_radius: float, allow_partial: bool, 
 
 	_plan_script(from, to, start, goal, allow_partial, answer)
 	return answer
+
+
+## [method _plan]'s partial answer for a goal in another piece: the path to [param nearest], the point of
+## [param start]'s piece nearest the goal, without the goal on its end.
+func _plan_partial(from: Vector3, start: int, nearest: int, snap_radius: float, astar: AStar3D, answer: PathAnswer) -> void:
+	if nearest == start:
+		return
+
+	# Partial again when a one-way link the pieces read both ways keeps [param nearest] out of reach.
+	var inner := _plan(from, data.points[nearest], snap_radius, true, astar)
+	answer.searches += inner.searches
+	answer.failures += inner.failures
+	answer.partial = true
+	var partial := inner.points
+
+	if partial.size() > 0 and not inner.partial:
+		partial.remove_at(partial.size() - 1)
+
+	answer.points = partial
 
 
 ## [method _plan]'s script A* half: search, then the chain walked back into [param answer].

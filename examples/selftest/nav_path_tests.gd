@@ -74,13 +74,24 @@ func _test_nav_partial() -> void:
 	_check(not graph.last_partial, "and is not reported as partial")
 
 	# The shortcut for a goal in another piece of the graph must end where a full search does.
-	# A neutral filter turns the shortcut off (it is filter-blind), so the search runs.
+	# The script search has no shortcut, filtered or not, so it is the full search.
 	graph.filter = GSNpcNavFilter.neutral()
+	graph.use_native_search = false
 	var searched := graph.find_path(from, to, 3.0, true)
-	graph.filter = null
+	graph.use_native_search = true
 	_check(not searched.is_empty() and searched[searched.size() - 1].distance_to(end) < 0.01,
 		"the shortcut ends where a full search does",
 		"%s against %s" % [str(end), str(searched[searched.size() - 1]) if not searched.is_empty() else "nothing"])
+
+	# With a filter the native search's own pieces stand in for connected(), and end in the same place.
+	var searches := graph.searches
+	var filtered := graph.find_path(from, to, 3.0, true)
+	_check(not filtered.is_empty() and graph.last_partial and filtered[filtered.size() - 1].distance_to(end) < 0.01,
+		"a filtered search to another piece ends there too",
+		str(filtered[filtered.size() - 1]) if not filtered.is_empty() else "nothing")
+	_check(graph.searches - searches == 2, "with the one search to that point (and the goal's, short-cut)", "%d" % (graph.searches - searches))
+	_check(graph.find_path(from, to, 3.0).is_empty(), "and none when no partial path is asked for")
+	graph.filter = null
 
 	# Walked to the end of a partial path, a follower waits for the interval before searching
 	# again; forty zombies at a shut gate searching every tick was most of a server's second.

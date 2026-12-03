@@ -12,5 +12,6 @@ extends RefCounted
 # 10: GSNpcSpawner.count_near_each; GSNpcProximity (count_within, static native: gs-sim GSSimCrowdGrid.count_within).
 # 11: GSNpcNavData.is_native_index, nearest_point_where in gs-sim (GSSimNavPoints) under npc_native_nav.
 # 12: GSNpcGibs.prebake (a body's limb cuts cached under the loading cover).
-const LEVEL := 12
+# 13: GSNpcNavPieces (a native search's pieces: filtered plans skip unreachable goals).
+const LEVEL := 13
 const OLDEST := 1
