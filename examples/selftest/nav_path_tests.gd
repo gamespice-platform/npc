@@ -30,6 +30,7 @@ func _test_nav_one_way() -> void:
 	var end := graph.data.points[graph._nearest_in_component(start, Vector3(12, 0, 0))]
 	_check(end.x < 0.0 and end.x > -2.5, "the nearest point is one connected() allows, closest to the goal", "x=%.1f" % end.x)
 	_done()
+	_test_nav_nearest_parity()
 
 
 func _test_nav_partial() -> void:
@@ -217,4 +218,75 @@ func _test_path() -> void:
 		path.needs_repath(9.0, Vector3(8, 0, 0), 1.5, 2.5),
 		"and so does the interval, for a world that changed around a still goal"
 	)
+	_done()
+
+
+## The same graph with connected() overridden by itself: the partial end falls back to asking it point by point (the
+## rings as they were), which the pieces read must match.
+class PointwiseGraph:
+	extends GSNpcNavGraph
+
+	func connected(a: int, b: int) -> bool:
+		return super.connected(a, b)
+
+
+func _test_nav_nearest_parity() -> void:
+	_section("navigation partial end parity")
+
+	# Seeded floors of every size scattered far apart: big rooms, and islands of a point or two far from everything.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 14806
+	var builder := GSNpcNavBuilder.new()
+	builder.spacing = 2.0
+	builder.generate_cover = false
+
+	for i in 9:
+		var size := Vector3(rng.randf_range(1.0, 24.0), 0, rng.randf_range(1.0, 24.0))
+		var at := Vector3(rng.randf_range(-300.0, 300.0), 0, rng.randf_range(-300.0, 300.0))
+		builder.add_floor(AABB(at, size), 0.0)
+
+	var nav := builder.build(&"parity", "digest")
+	var graph := GSNpcNavGraph.new(nav)
+	var pointwise := PointwiseGraph.new(nav)
+	var groups := GSNpcNavPieces.grouped(graph._component)
+	var count := nav.points.size()
+	var same := 0
+	var grouped_same := 0
+	var trials := 200
+
+	for t in trials:
+		var start := rng.randi_range(0, count - 1)
+		var to := Vector3(rng.randf_range(-700.0, 700.0), 0, rng.randf_range(-700.0, 700.0))
+		var want := pointwise._nearest_in_component(start, to)
+		same += 1 if graph._nearest_in_component(start, to) == want else 0
+		grouped_same += 1 if graph._nearest_in_component(start, to, groups) == want else 0
+
+	_check(count > 20 and groups.size_of(graph._component[0]) > 0, "the seeded floors make a graph", "%d points" % count)
+	_check(same == trials, "the partial end read from pieces is the one the rings found", "%d of %d" % [same, trials])
+	_check(grouped_same == trials, "and from a search's own pieces too", "%d of %d" % [grouped_same, trials])
+
+	var froms := PackedInt32Array()
+	var tos := PackedInt32Array()
+
+	for i in 300:
+		froms.append(rng.randi_range(-1, count - 1))
+
+	for i in 3:
+		tos.append(rng.randi_range(0, count - 1))
+
+	var reaches := graph.reaching(froms, tos)
+	var pointwise_reaches := pointwise.reaching(froms, tos)
+	var agree := 0
+
+	for i in froms.size():
+		var want := 0
+
+		for b in tos:
+			if graph.connected(froms[i], b):
+				want = 1
+				break
+
+		agree += 1 if reaches[i] == want and pointwise_reaches[i] == want else 0
+
+	_check(agree == froms.size(), "reaching() answers per piece what connected() answers per pair", "%d of %d" % [agree, froms.size()])
 	_done()

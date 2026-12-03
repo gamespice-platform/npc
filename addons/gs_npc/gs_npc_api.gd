@@ -13,5 +13,6 @@ extends RefCounted
 # 11: GSNpcNavData.is_native_index, nearest_point_where in gs-sim (GSSimNavPoints) under npc_native_nav.
 # 12: GSNpcGibs.prebake (a body's limb cuts cached under the loading cover).
 # 13: GSNpcNavPieces (a native search's pieces: filtered plans skip unreachable goals).
-const LEVEL := 13
+# 14: GSNpcNavGraph.reaching, _pieces_reached; GSNpcNavPieces.grouped, groups_of (partial ends read pieces, not rings).
+const LEVEL := 14
 const OLDEST := 1

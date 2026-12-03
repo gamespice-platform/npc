@@ -3,6 +3,7 @@ extends RefCounted
 
 ## Which piece of a native search's graph each point is in, so [method GSNpcNavGraph.find_path] can tell a
 ## filtered search's goal is unreachable without searching everything the start reaches to find out.
+## An instance is a labelling grouped by piece ([method grouped], [method groups_of]).
 
 
 ## Each point's piece in [param astar] (points 0 to [param count] - 1; -1 a disabled point), by union-find over its
@@ -49,3 +50,72 @@ static func of(astar: AStar3D, count: int) -> PackedInt32Array:
 
 	astar.set_meta(&"gs_pieces", root)
 	return root
+
+
+## The points of each piece, grouped: piece [code]p[/code]'s points are [member order] from [code]first[p][/code] to
+## [code]first[p + 1][/code], in index order. Lets the nearest point of a small piece be found by reading its own
+## points rather than every point between it and the goal (a partial plan from a small island read rings out to the
+## goal: 69 ms a plan on gm_balkans).
+var labels: PackedInt32Array = PackedInt32Array()
+var first: PackedInt32Array = PackedInt32Array()
+var order: PackedInt32Array = PackedInt32Array()
+
+
+## How many points piece [param label] has (0 for one out of range).
+func size_of(label: int) -> int:
+	if label < 0 or label + 1 >= first.size():
+		return 0
+
+	return first[label + 1] - first[label]
+
+
+## [param p_labels] grouped (a counting sort): a point labelled -1 is in no piece. Labels must be below the point count.
+static func grouped(p_labels: PackedInt32Array) -> GSNpcNavPieces:
+	var out := GSNpcNavPieces.new()
+	var count := p_labels.size()
+	out.labels = p_labels
+	out.first.resize(count + 1)
+	out.first.fill(0)
+
+	for i in count:
+		var label := p_labels[i]
+
+		if label >= 0:
+			out.first[label + 1] += 1
+
+	for label in count:
+		out.first[label + 1] += out.first[label]
+
+	out.order.resize(out.first[count])
+	var at := out.first.duplicate()
+
+	for i in count:
+		var label := p_labels[i]
+
+		if label >= 0:
+			out.order[at[label]] = i
+			at[label] += 1
+
+	return out
+
+
+## [method of], grouped; kept on the search beside it.
+static func groups_of(astar: AStar3D, count: int) -> GSNpcNavPieces:
+	if astar.has_meta(&"gs_piece_groups"):
+		return astar.get_meta(&"gs_piece_groups")
+
+	var out := grouped(of(astar, count))
+	astar.set_meta(&"gs_piece_groups", out)
+	return out
+
+
+## Hands [param original]'s pieces to its [param copies] (one per search worker) once it has them, rather than each
+## copy labelling its own: 255 ms on a big map.
+static func share(original: AStar3D, copies: Array) -> void:
+	if not original.has_meta(&"gs_piece_groups"):
+		return
+
+	for copy: AStar3D in copies:
+		if not copy.has_meta(&"gs_piece_groups"):
+			copy.set_meta(&"gs_pieces", original.get_meta(&"gs_pieces"))
+			copy.set_meta(&"gs_piece_groups", original.get_meta(&"gs_piece_groups"))

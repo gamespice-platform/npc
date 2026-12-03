@@ -185,8 +185,8 @@ func _label_components() -> void:
 
 
 ## Whether [param b] can be reached from [param a]: the same connected piece of the graph.
-## A game with one-way edges overrides this (directed); [method _nearest_in_component] and the
-## unreachable-goal shortcut in the planner both ask it, so one override is enough.
+## A game with one-way edges overrides this (directed), and [method _pieces_reached] beside it when its answer is the same
+## for every point of a piece (else [method _nearest_in_component] asks it point by point).
 func connected(a: int, b: int) -> bool:
 	if a < 0 or b < 0 or a >= _component.size() or b >= _component.size():
 		return false
@@ -194,36 +194,23 @@ func connected(a: int, b: int) -> bool:
 	return _component[a] == _component[b]
 
 
-## The point in [param start]'s piece of the graph nearest [param to]: where a partial path to
-## an unreachable goal ends. The same point a full search would have stopped at, found without
-## searching everything the start can reach. [param pieces] ([GSNpcNavPieces]), when given, stands in for [method connected].
-func _nearest_in_component(start: int, to: Vector3, pieces: PackedInt32Array = PackedInt32Array()) -> int:
-	var radius := maxf(data.spacing(), 1.0) * 2.0
-	var own := pieces[start] if not pieces.is_empty() else -1
+## Which pieces of [member _component] a point of piece [param label] reaches, [param label] included, for
+## [method _nearest_in_component] and [method reaching]. Empty means "ask [method connected] point by point", which is what a
+## subclass gets until it overrides this beside its own [method connected] (one that answers per piece).
+func _pieces_reached(label: int) -> PackedInt32Array:
+	return PackedInt32Array([label]) if get_script() == GSNpcNavGraph else PackedInt32Array()  # perf-lint: allow alloc once per partial plan
 
-	while radius < 4096.0:
-		var best := -1
-		var best_sq := INF
 
-		for index in data.points_within(to, radius):
-			if (pieces[index] != own) if own >= 0 else not connected(start, index):
-				continue
+## For each of [param froms], 1 when it reaches ([method connected]) any of [param tos], else 0: one answer per piece of
+## the froms, not per pair (see [GSNpcNavReach]).
+func reaching(froms: PackedInt32Array, tos: PackedInt32Array) -> PackedByteArray:
+	return GSNpcNavReach.reaching(self, froms, tos)
 
-			if filter != null and not filter.passes(data.area_of(index), data.flags_of(index)):
-				continue
 
-			var d := data.points[index].distance_squared_to(to)
-
-			if d < best_sq or (d == best_sq and index < best):
-				best_sq = d
-				best = index
-
-		if best >= 0:
-			return best
-
-		radius *= 2.0
-
-	return start
+## The point [param start] reaches nearest [param to]: where a partial path to an unreachable goal ends, the one a full
+## search would stop at. [param groups] (a filtered search's [GSNpcNavPieces]) stands in for [method connected] when given.
+func _nearest_in_component(start: int, to: Vector3, groups: GSNpcNavPieces = null) -> int:
+	return GSNpcNavReach.nearest(self, start, to, groups)
 
 
 func is_ready() -> bool:
@@ -366,8 +353,8 @@ func _plan(from: Vector3, to: Vector3, snap_radius: float, allow_partial: bool, 
 
 	# A goal in another piece cannot be reached, and a search finds that out by visiting all the start reaches.
 	# A filter cuts pieces connected() cannot see: the native search's own pieces (a stand-in's unreachable post was 27 ms).
-	var pieces := GSNpcNavPieces.of(astar, data.points.size()) if filter != null and astar != null else PackedInt32Array()
-	if (filter == null and not _component.is_empty() and not connected(start, goal)) or (not pieces.is_empty() and pieces[start] != pieces[goal]):
+	var pieces := GSNpcNavPieces.groups_of(astar, data.points.size()) if filter != null and astar != null else null
+	if (filter == null and not _component.is_empty() and not connected(start, goal)) or (pieces != null and pieces.labels[start] != pieces.labels[goal]):
 		answer.failures += 1
 
 		if allow_partial:
@@ -505,6 +492,7 @@ func _native_copies(with: GSNpcNavFilter, count: int) -> Array:
 		list.append(_native_for(with))
 		_native[key] = original
 
+	GSNpcNavPieces.share(original, list)
 	return list.slice(0, count)
 
 
