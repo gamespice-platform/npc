@@ -74,6 +74,10 @@ var _ray_self: Array[RID] = [RID()]
 var _ray_none: Array[RID] = []
 var _blockers: Array = []
 var _next_blocker: int = 1
+## [method update_target]'s buffers, refilled per call (main thread only) so the per-NPC path allocates nothing.
+var _one_packed := Packed.new()
+var _one_keys := PackedInt64Array()
+var _one_order := PackedInt32Array()
 
 
 ## Registers a sight-blocking sphere (smoke) and returns its id. Sight only; hearing passes through.
@@ -203,12 +207,12 @@ func update_target(npc: GSNpcInstance, candidates: Array, now_arg: float,
 		return &""
 
 	now = now_arg
-	var packed := Packed.new()
+	var packed := _one_packed
 	packed.fill(candidates)
 	var held := packed.index_of(npc.target_id)
-	var order := rank(npc.position(), reach_of(npc), npc.def.hearing_range,
-		packed.faction_of(npc.def.faction), packed, candidate_cap)
-	return decide(npc, candidates, order, held, now_arg)
+	rank_into(npc.position(), reach_of(npc), npc.def.hearing_range, packed.faction_of(npc.def.faction),
+		packed.positions, packed.loudness, packed.factions, candidate_cap, _one_keys, _one_order)
+	return decide(npc, candidates, _one_order, held, now_arg)
 
 
 ## Candidates as packed arrays, built once a tick on the main thread: what [method rank] reads,
@@ -265,9 +269,10 @@ static func reach_of(npc: GSNpcInstance) -> float:
 ## [param cap] (0 = all of them): [method rank_many] for one NPC.
 static func rank(here: Vector3, sight: float, hearing: float, own_faction: int,
 		packed: Packed, cap: int) -> PackedInt32Array:
-	return rank_many(0, 1, PackedVector3Array([here]), PackedFloat64Array([sight]),  # perf-lint: allow alloc one-NPC convenience; the tick ranks through rank_many
-		PackedFloat64Array([hearing]), PackedInt32Array([own_faction]),  # perf-lint: allow alloc one-NPC convenience; the tick ranks through rank_many
-		packed.positions, packed.loudness, packed.factions, cap)[0]
+	var order := PackedInt32Array()  # perf-lint: allow alloc one-NPC convenience; update_target ranks into its own buffers
+	rank_into(here, sight, hearing, own_faction, packed.positions, packed.loudness, packed.factions, cap,
+		PackedInt64Array(), order)  # perf-lint: allow alloc one-NPC convenience; update_target ranks into its own buffers
+	return order
 
 
 ## [method rank] for NPCs [param from] to [param to] (exclusive) of the per-NPC arrays, one
@@ -276,42 +281,44 @@ static func rank_many(from: int, to: int, here: PackedVector3Array, sight: Packe
 		hearing: PackedFloat64Array, own: PackedInt32Array, positions: PackedVector3Array,
 		loudness: PackedFloat64Array, factions: PackedInt32Array, cap: int) -> Array:
 	var out: Array = []  # perf-lint: allow alloc the chunk's result; runs on worker threads, so no shared buffer
-	var count := positions.size()
-	var unlimited := cap <= 0
+	var keys := PackedInt64Array()  # perf-lint: allow alloc one sort buffer per chunk, reused for each NPC in it
 
 	for j in range(from, to):
-		var at := here[j]
-		var seen := sight[j]
-		var heard := hearing[j]
-		var mine := own[j]
-		var keys := PackedInt64Array()
-
-		for i in count:
-			var f := factions[i]
-
-			if f == mine or f == -2:
-				continue
-
-			var d2 := at.distance_squared_to(positions[i])
-			var reach := maxf(seen, minf(heard, loudness[i]))
-
-			# Out of reach is never perceived, so it never takes a slot of the cap.
-			if d2 > reach * reach and d2 > 0.00000001:
-				continue
-
-			# Distance in 1/1024 m^2 above the index: one native sort is the nearest-first order.
-			keys.append((int(d2 * 1024.0) << 20) | i)
-
-		keys.sort()
-		var order := PackedInt32Array()
-		order.resize(keys.size() if unlimited else mini(keys.size(), cap))
-
-		for r in order.size():
-			order[r] = keys[r] & 0xFFFFF
-
+		var order := PackedInt32Array()  # perf-lint: allow alloc each NPC's answer is kept in the result
+		rank_into(here[j], sight[j], hearing[j], own[j], positions, loudness, factions, cap, keys, order)
 		out.append(order)
 
 	return out
+
+
+## One NPC's [method rank] into caller-owned buffers: [param order] is resized and overwritten with the
+## answer, [param keys] is scratch. Allocates nothing once the buffers have grown; pure, so any thread.
+static func rank_into(at: Vector3, seen: float, heard: float, mine: int, positions: PackedVector3Array,
+		loudness: PackedFloat64Array, factions: PackedInt32Array, cap: int, keys: PackedInt64Array,
+		order: PackedInt32Array) -> void:
+	var _cleared := keys.resize(0)
+
+	for i in positions.size():
+		var f := factions[i]
+
+		if f == mine or f == -2:
+			continue
+
+		var d2 := at.distance_squared_to(positions[i])
+		var reach := maxf(seen, minf(heard, loudness[i]))
+
+		# Out of reach is never perceived, so it never takes a slot of the cap.
+		if d2 > reach * reach and d2 > 0.00000001:
+			continue
+
+		# Distance in 1/1024 m^2 above the index: one native sort is the nearest-first order.
+		var _pushed := keys.push_back((int(d2 * 1024.0) << 20) | i)
+
+	keys.sort()
+	var _sized := order.resize(keys.size() if cap <= 0 else mini(keys.size(), cap))
+
+	for r in order.size():
+		order[r] = keys[r] & 0xFFFFF
 
 
 ## Commits [param npc] given [param order] from [method rank] over [param candidates]:
