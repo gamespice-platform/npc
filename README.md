@@ -8,9 +8,27 @@ Computer-controlled characters for a Godot 4 game. GameSpice NPC gives you a cat
 
 An NPC's position comes from a pathfinder, a steering pass and, for a rigid-body NPC, a physics solver. None of those give the same answer on two machines, so a predicted NPC would be corrected all the time. The server runs every NPC. A client draws what it is told, a few tens of milliseconds in the past.
 
-## Install
+## What it does
+
+| Feature | State |
+| --- | --- |
+| NPC definitions and a catalogue (`GSNpcDef`) | Works |
+| Spawner with a world budget, per-kind cap and burst cap (`GSNpcSpawner`, `GSNpcLimits`) | Works |
+| Perception that sticks to one target | Works |
+| Reclaim of NPCs nobody can see (`reclaim_distance`, `reclaim_grace`) | Works |
+| Point-graph navigation generated from a code-built map's constants (`GSNpcNavBuilder`) | Works |
+| Path smoothing, area costs, flags, partial paths and cover queries | Works |
+| Worker threads for brains that can split thinking (`think_workers`) | Works, off by default |
+| Server-owned NPCs; clients draw what they are told | By design |
+
+## Install / Getting started
 
 Copy `addons/gs_npc/` and gs-core's `addons/gs_core/` into your project and enable gs-npc under **Project > Project Settings > Plugins**.
+
+```bash
+git clone https://github.com/gamespice-platform/npc
+cp -r npc/addons/gs_npc your-project/addons/   # then enable the plugin; copy gs_core too
+```
 
 ## Quick start
 
