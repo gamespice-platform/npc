@@ -1,10 +1,9 @@
 class_name GSNpcNavNativePasses
 extends RefCounted
 
-## [GSNpcNavBuilder]'s point, neighbour, edge and cover passes run in GameSpice Sim ([code]GSSimNavBuild[/code]):
-## the same data bit for bit as the script passes, which stay the fallback (no library, the web build, or
-## [member GSNpcNavBuilder.native_enabled] off). The builder keeps one, drives the phases and time slices
-## through it, and owns the state each pass leaves behind.
+## [GSNpcNavBuilder]'s point, neighbour, edge and cover passes in GameSpice Sim ([code]GSSimNavBuild[/code]): bit for bit the
+## script passes' data, which stay the fallback (no library, web, or [member GSNpcNavBuilder.native_enabled] off).
+## The builder keeps one, drives the phases and time slices through it, and owns the state each pass leaves behind.
 
 ## The gs-sim class, looked up by name so nothing breaks without the library.
 const CLASS := &"GSSimNavBuild"

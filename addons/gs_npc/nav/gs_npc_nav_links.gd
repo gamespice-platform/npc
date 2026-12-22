@@ -5,6 +5,8 @@ extends RefCounted
 ## to their nearest points, links through an obstacle kept only where the floor plan needs them, and the
 ## bridges across small gaps between pieces. Static; the builder owns the state.
 
+const CHANNEL := "npc.nav"
+
 
 ## Places the links from the builder's cursor on; returns whether the pass finished (false when the time
 ## slice ended first).
@@ -32,7 +34,7 @@ static func step(b: GSNpcNavBuilder) -> bool:
 	_keep_needed_deferred_links(b)
 
 	if b._unlinked > 0 and b.log_summary:
-		GSLog.warn(GSNpcNavBuilder.CHANNEL, "navigation links found no point at one end", b.link_report())
+		GSLog.warn(CHANNEL, "navigation links found no point at one end", b.link_report())
 
 	if b.bridge_gap > 0.0:
 		_bridge_pieces(b)
@@ -114,4 +116,4 @@ static func _bridge_pieces(b: GSNpcNavBuilder) -> void:
 			bridged += 1
 
 	if bridged > 0 and b.log_summary:
-		GSLog.debug(GSNpcNavBuilder.CHANNEL, "navigation pieces bridged", {"bridges": bridged, "gap": b.bridge_gap})
+		GSLog.debug(CHANNEL, "navigation pieces bridged", {"bridges": bridged, "gap": b.bridge_gap})

@@ -588,11 +588,9 @@ static func sever(sk: Skeleton3D, model: Node, key: String, limb: StringName, d:
 	return joint
 
 
-## Cuts each limb of [param defs] once on a warm body under the loading cover, so the first kill of a kind finds its
-## gib mesh and its one-limb collapse cached instead of skinning every vertex in its frame (gs_npc.gibs.gib/.collapse,
-## 19-27 ms on staging02). [param key_prefix] is the one the body's [method sever] calls pass ("<prefix>/<limb>"). The
-## body is whole again after; a cut not baked (a later second limb, a cleared cache) still runs in its frame.
-## Returns the limbs baked.
+## Cuts each limb of [param defs] once on a warm body under the loading cover, so a kind's first kill finds gib mesh and collapse cached
+## (else 19-27 ms in its frame on staging02). [param key_prefix] is the one [method sever] passes ("<prefix>/<limb>"). The body is whole
+## again after; an unbaked cut (a later second limb, a cleared cache) still runs in its frame. Returns the limbs baked.
 static func prebake(sk: Skeleton3D, model: Node, key_prefix: String, defs: Dictionary) -> int:
 	var earlier: Array = sk.get_meta(COLLAPSED, []) if sk != null else []
 	if sk == null or model == null or not earlier.is_empty():

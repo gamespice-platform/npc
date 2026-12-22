@@ -1,16 +1,9 @@
 class_name GSNpcPacer
 extends RefCounted
 
-## The spawner's think pacing in script: which NPCs think this tick and with how much time.
-## The twin of gs-sim's native `GSSimThinkPacer` (same calls, same answers to the bit); [GSNpcPacing] picks
-## one, or runs both and compares them.
-##
-## A paced brain ([method GSNpcBrain.paces]) thinks once every `every` ticks and is handed the seconds it owes
-## (the ticks' deltas summed in order). Rows keep the spawner's NPC order. A tick: [method advance] lists the due
-## rows without changing any (an unpaced row always is, owing -1; a paced one when `since + 1 >= every`), the
-## spawner thinks them, and [method settle] commits it (a thought row restarts with its new `every`, every
-## other paced row counts). A change made by a brain mid-tick goes through [method commit_to] and
-## [method due_after]; a row added mid-tick sits the tick out; one removed stays a gap until settle.
+## The spawner's think pacing in script, twin of gs-sim's `GSSimThinkPacer` (same answers to the bit; [GSNpcPacing] picks one or compares both). A paced brain ([method GSNpcBrain.paces]) thinks every `every` ticks and is handed the summed deltas it owes. Rows keep the spawner's NPC order.
+## A tick: [method advance] lists due rows without changing any (unpaced rows always, owing -1; paced when `since + 1 >= every`), the spawner thinks them, [method settle] commits (a thought row restarts with its new `every`, other paced rows count).
+## A brain's mid-tick change goes through [method commit_to] and [method due_after]; a row added mid-tick sits it out, a removed one stays a gap until settle.
 
 const PACED := 1
 const FRESH := 2

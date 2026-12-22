@@ -1,13 +1,8 @@
 class_name GSNpcPacing
 extends RefCounted
-## The spawner's think pacing: counts the ticks of every brain that [method GSNpcBrain.paces] in one batch,
-## natively when GameSpice Sim's `GSSimThinkPacer` is loaded, so only the brains due this tick are called.
-## Off ([member GSNpcSpawner.pacing] false) the spawner calls every brain every tick, as before.
-##
-## Exactly what the brains' own counting gives: the same brains think on the same ticks with the same seconds,
-## in the spawner's order, through spawns, removals, staggers and possessions mid-tick. A brain that changes
-## another's pacing while it thinks has the rows before it committed as the script would hold them, and the
-## rest of the tick's due list read again ([method GSNpcPacer.commit_to], [method GSNpcPacer.due_after]).
+## The spawner's think pacing: counts ticks for every brain that [method GSNpcBrain.paces] in one batch (natively with gs-sim's `GSSimThinkPacer`), so only due brains are called. Off ([member GSNpcSpawner.pacing] false) every brain is called every tick.
+## Exactly the brains' own counting: same ticks, seconds and spawner order through spawns, removals, staggers and possessions mid-tick.
+## A brain changing another's pacing commits the rows before it as the script would and rereads the rest of the due list ([method GSNpcPacer.commit_to], [method GSNpcPacer.due_after]).
 
 const NATIVE := &"GSSimThinkPacer"
 

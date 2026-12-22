@@ -113,10 +113,9 @@ static func native_available() -> bool:
 	return GSNpcNavBuilder.native_nav and ClassDB.class_exists(NATIVE_CLASS)
 
 
-## Points [method can_walk_straight] at the native walker for the graph's current filter, loading its snapshot
-## the first time. [param astar] is that filter's native search. Main thread only, with no path worker running:
-## [method GSNpcNavGraph.find_paths] binds per filter group before its tasks start, and the leg memo on its way in.
-## Never with [member GSNpcNavGraph.memo_legs] off: an answer that changes under a fixed filter has no snapshot.
+## Points [method can_walk_straight] at the native walker for the current filter ([param astar] is its search), loading its
+## snapshot the first time. Main thread only, no path worker running: [method GSNpcNavGraph.find_paths] binds per filter group
+## before its tasks, the leg memo on its way in. Never with [member GSNpcNavGraph.memo_legs] off: such answers have no snapshot.
 func bind(g: GSNpcNavGraph, astar: AStar3D) -> void:
 	if astar == null or not g.use_native_search or not g.memo_legs or not native_available():
 		unbind()

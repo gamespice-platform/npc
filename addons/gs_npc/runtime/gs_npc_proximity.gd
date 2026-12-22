@@ -1,9 +1,8 @@
 class_name GSNpcProximity
 extends RefCounted
-## The spawner's "who is near" questions: the live NPCs near one point, and how many stand near each of many points.
-## [method count_near_each] reads every NPC's position once and counts natively when GameSpice Sim's
-## `GSSimCrowdGrid.count_within` is loaded: the same counts as [method npcs_near] per point, to the bit (the f32
-## squared distance widened and compared with the f64 squared radius, as Godot compares them).
+## The spawner's "who is near" questions: live NPCs near a point, and how many near each of many points. [method count_near_each]
+## reads positions once and counts natively with gs-sim's `GSSimCrowdGrid.count_within`: the same counts as [method npcs_near]
+## per point, to the bit (f32 squared distance widened against the f64 squared radius, as Godot compares).
 
 const NATIVE := &"GSSimCrowdGrid"
 

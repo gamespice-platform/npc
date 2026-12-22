@@ -1,14 +1,9 @@
 class_name GSNpcNavNativeSearch
 extends RefCounted
 
-## GameSpice Sim's copy of one filter's [AStar3D] ([code]GSSimNavSearch[/code]): the same search, answering what
-## [method AStar3D.get_id_path] answers (scores, heap, ties and neighbour order are the engine's), without the
-## engine's linear open-list scan on every cheaper route found. On a 600 thousand point map that scan and the
-## pointer-chasing were most of a 12-16 ms path. The [AStar3D] stays the answer with no library, on the web build,
-## or with [code]npc_native_nav[/code] off ([member GSNpcNavBuilder.native_nav]).
-##
-## The copy lives on its [AStar3D] as meta, so whatever rebuilds the search (a new filter, flags, links) drops the
-## copy with it. Loaded on the main thread ([method prepare]); read-only after, so the path workers share it.
+## GameSpice Sim's copy of one filter's [AStar3D] ([code]GSSimNavSearch[/code]): [method AStar3D.get_id_path]'s answers (scores, heap, ties,
+## neighbour order) without the engine's linear open-list scan, most of a 12-16 ms path on a 600k point map. The [AStar3D] answers with no library, on web or [code]npc_native_nav[/code] off.
+## Kept as meta on its [AStar3D], so a rebuilt search drops it. Loaded on the main thread ([method prepare]), then read-only and shared by path workers.
 
 const NATIVE_CLASS := &"GSSimNavSearch"
 const _META := &"gs_search"

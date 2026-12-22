@@ -5,8 +5,6 @@ extends RefCounted
 ## A game hands it the walkable rectangles and obstacle boxes it drew the map from, and gets a point graph back.
 ## The recorded digest of those constants is what fails a suite when a wall moves and the tool was not re-run.
 
-const CHANNEL := "npc.nav"
-
 ## Metres between graph points. Smaller is a better path and a slower search.
 ## Two metres is about a body width: finer buys paths nobody can tell apart, coarser cuts corners.
 var spacing: float = 2.0

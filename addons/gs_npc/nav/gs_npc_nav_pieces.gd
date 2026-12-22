@@ -52,10 +52,9 @@ static func of(astar: AStar3D, count: int) -> PackedInt32Array:
 	return root
 
 
-## The points of each piece, grouped: piece [code]p[/code]'s points are [member order] from [code]first[p][/code] to
-## [code]first[p + 1][/code], in index order. Lets the nearest point of a small piece be found by reading its own
-## points rather than every point between it and the goal (a partial plan from a small island read rings out to the
-## goal: 69 ms a plan on gm_balkans).
+## The points of each piece: piece [code]p[/code]'s are [member order] from [code]first[p][/code] to [code]first[p + 1][/code], in index order.
+## The nearest point of a small piece is then read from its own points, not every point between it and the goal
+## (ringing out from a small island to the goal costs 69 ms a plan on gm_balkans).
 var labels: PackedInt32Array = PackedInt32Array()
 var first: PackedInt32Array = PackedInt32Array()
 var order: PackedInt32Array = PackedInt32Array()

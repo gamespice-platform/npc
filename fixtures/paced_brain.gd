@@ -1,9 +1,8 @@
 extends "res://addons/gs_npc/runtime/gs_npc_brain.gd"
 
-## A brain for the self-test that thinks every few ticks the way a far-off zombie does, counting its own ticks
-## (or letting the spawner count them when pacing is on), and on some thoughts staggers, possesses, frees, kills or
-## spawns another NPC mid-tick. Every thought and driven tick goes to the spawner's `pace_log` meta, so a run with
-## pacing off, script pacing and native pacing can be compared entry for entry.
+## A self-test brain thinking every few ticks like a far-off zombie, counting its own ticks (or the spawner's when pacing), and on some
+## thoughts staggering, possessing, freeing, killing or spawning an NPC mid-tick. Every thought and driven tick goes to the spawner's
+## `pace_log` meta, so pacing off, script and native runs compare entry for entry.
 
 var _since_thought: int = 0
 var _owed_delta: float = 0.0

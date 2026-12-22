@@ -49,10 +49,9 @@ var now: float = 0.0
 var sight_checks: int = 0
 var los_casts: int = 0
 
-## Runs [GSNpcPerception]'s whole pass (ranking and [method decide]) in gs-sim's native
-## `GSSimSenses` when that library is loaded: the same targets, timestamps, rays and counters, to
-## the bit. Off, or no library (the web), keeps this script; so does any subclass, which may override
-## [method decide] or [method _perceives_at].
+## Runs [GSNpcPerception]'s whole pass (ranking and [method decide]) in gs-sim's `GSSimSenses` when loaded: same targets,
+## timestamps, rays and counters to the bit. Off, no library (web), or a subclass (it may override [method decide] or
+## [method _perceives_at]) keeps this script.
 var native_enabled: bool = true
 
 ## With [member native_enabled]: runs the script pass as well and counts in

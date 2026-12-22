@@ -1,10 +1,9 @@
 class_name GSNpcNavReach
 extends RefCounted
 
-## What a [GSNpcNavGraph]'s points reach, asked per piece rather than per point: where a partial path ends ([method
-## nearest]) and which points reach any of a set ([method reaching]). Per piece when [method
-## GSNpcNavGraph._pieces_reached] names the pieces; point by point through [method GSNpcNavGraph.connected] when it
-## does not (a subclass whose answer differs inside a piece).
+## What a [GSNpcNavGraph]'s points reach, asked per piece: where a partial path ends ([method nearest]) and which points reach
+## any of a set ([method reaching]). Per piece when [method GSNpcNavGraph._pieces_reached] names them; else point by point
+## through [method GSNpcNavGraph.connected] (a subclass whose answer differs inside a piece).
 
 static var _lock := Mutex.new()
 
@@ -67,10 +66,9 @@ static func reaching(graph: GSNpcNavGraph, froms: PackedInt32Array, tos: PackedI
 	return out
 
 
-## The point [param start] reaches nearest [param to], the end of a partial path: the one a full search stops at, found
-## without searching everything the start reaches. [param groups] (a filtered search's [GSNpcNavPieces]) stands in for
-## [method GSNpcNavGraph.connected] when given. Rings out from the goal, or reads the reached pieces' own points once
-## that is fewer (a small island far from the goal: 69 ms of rings on a 588 000 point map).
+## The point [param start] reaches nearest [param to] (a partial path's end, as a full search finds it). [param groups] (a filtered
+## search's [GSNpcNavPieces]) replaces [method GSNpcNavGraph.connected] when given. Rings out from the goal, or reads the
+## reached pieces' points once that is fewer (a far small island: 69 ms of rings on a 588k point map).
 static func nearest(graph: GSNpcNavGraph, start: int, to: Vector3, groups: GSNpcNavPieces = null) -> int:
 	var data := graph.data
 	var filter := graph.filter
