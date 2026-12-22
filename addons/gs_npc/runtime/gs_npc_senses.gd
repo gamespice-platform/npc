@@ -51,9 +51,9 @@ var los_casts: int = 0
 
 ## Runs [GSNpcPerception]'s whole pass (ranking and [method decide]) in gs-sim's native
 ## `GSSimSenses` when that library is loaded: the same targets, timestamps, rays and counters, to
-## the bit. Off, or no library (the web), keeps this script. A subclass that overrides [method decide]
-## or [method _perceives_at] always keeps the script.
-var native_enabled: bool = false
+## the bit. Off, or no library (the web), keeps this script; so does any subclass, which may override
+## [method decide] or [method _perceives_at].
+var native_enabled: bool = true
 
 ## With [member native_enabled]: runs the script pass as well and counts in
 ## [member native_mismatches] every NPC whose native answer differs (the script's answer is kept).
