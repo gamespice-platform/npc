@@ -54,6 +54,29 @@ func _test_brains() -> void:
 		"%.2f m away" % npc.position().distance_to(Vector3(0, 0, -8))
 	)
 
+	# The same candidates as columns answer every question the list does.
+	var names: Array = [&"p", &"q"]
+	spawner.set_candidate_rows(names, PackedVector3Array([Vector3(0, 0, -8), Vector3(50, 0, 0)]), PackedFloat64Array([0.0, 3.0]), &"player")
+	_check(spawner.candidate_count() == 2 and spawner.candidate_position(&"q") == Vector3(50, 0, 0)
+			and spawner.candidate_position(&"r", Vector3.ONE) == Vector3.ONE,
+		"candidate rows are counted and found by name")
+	var listed := spawner.candidates()
+	_check(listed.size() == 2 and listed[1].id == &"q" and listed[1].position == Vector3(50, 0, 0)
+			and listed[1].faction == &"player" and is_equal_approx(listed[1].loudness, 3.0),
+		"and candidates() makes them into a list when asked")
+	npc.target_id = &""
+
+	for i in 8:
+		spawner.tick(1.0 / 60.0)
+
+	_check(npc.target_id == &"p", "and an NPC perceives a row", String(npc.target_id))
+	names = [&"q"]
+	spawner.set_candidate_rows(names, PackedVector3Array([Vector3(50, 0, 0)]), PackedFloat64Array([0.0]), &"player")
+	_check(spawner.candidate_position(&"p", Vector3.ONE) == Vector3.ONE, "and another names Array replaces who is there")
+	spawner.set_candidates([_candidate(&"p", Vector3(0, 0, -8))])
+	_check(spawner.candidate_count() == 1 and spawner.candidate_position(&"p") == Vector3(0, 0, -8),
+		"and a list takes over from rows")
+
 	spawner.queue_free()
 	_done()
 

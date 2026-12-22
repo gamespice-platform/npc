@@ -8,8 +8,47 @@ var packed := GSNpcSenses.Packed.new()
 var _due: Array[GSNpcInstance] = []
 var _nodes: Array = []  # perf-lint: allow untyped_array GSSimSenses.perceive takes a plain Array and refuses Array[Node]
 
+## Whether the candidates came as rows ([method take_rows]): [member packed] then holds them, not the spawner's list.
+var rows := false
+var _listed := false
+var _faction := &""
+
 func _init(spawner: GSNpcSpawner) -> void:
 	s = spawner
+
+## The candidates of this tick as columns: [param names] (StringNames), where each is, how loud, all of [param faction].
+## Hand the same Array while who is in it stays the same: the names are only looked at when it is another one.
+func take_rows(names: Array, positions: PackedVector3Array, loudness: PackedFloat64Array, faction: StringName) -> void:  # perf-lint: allow untyped_array compared by identity, as the native Array comes
+	if positions.size() != names.size() or loudness.size() != names.size():
+		push_error("GSNpcSpawner.set_candidate_rows: the columns differ in length")
+		return
+
+	rows = true
+	_listed = false
+	_faction = faction
+	packed.fill_rows(names, positions, loudness, faction)
+
+## Where the candidate [param id] is, or [param fallback].
+func position_of(id: StringName, fallback: Vector3) -> Vector3:
+	if not rows:
+		var found: Variant = s._candidate_positions.get(id)
+		return found if found is Vector3 else fallback
+
+	var at := packed.index_of(id)
+	return packed.positions[at] if at >= 0 else fallback
+
+## The candidates as [GSNpcSenses.Candidate]s; rows are made into them once a tick, and only when asked.
+func candidates() -> Array:  # perf-lint: allow untyped_array the spawner's list is a plain Array
+	if rows and not _listed:
+		_listed = true
+		var made: Array = []  # perf-lint: allow all the spawner's list is a plain Array, made only when asked for
+
+		for i in packed.names.size():
+			made.append(GSNpcSenses.Candidate.new(packed.names[i], packed.positions[i], _faction, packed.loudness[i]))  # perf-lint: allow alloc only for a caller that wants objects
+
+		s._candidates = made
+
+	return s._candidates
 
 func perceive() -> void:
 	if s.senses == null or s.limits == null:
@@ -46,7 +85,8 @@ func perceive() -> void:
 
 ## Senses for the due NPCs, natively when GameSpice Sim is there.
 func _perceive_due(due: Array[GSNpcInstance]) -> void:
-	packed.fill(s._candidates)
+	if not rows:
+		packed.fill(s._candidates)
 
 	var nat: Object = s.senses.native()
 
@@ -80,6 +120,7 @@ func _perceive_due(due: Array[GSNpcInstance]) -> void:
 		return GSNpcSenses.rank_many(c * GSNpcSpawner.SENSE_CHUNK, mini(n, (c + 1) * GSNpcSpawner.SENSE_CHUNK),
 			here, sight, hearing, own, positions, loudness, factions, cap)
 	var ranked := GSParallel.run(task, chunks, &"npc.senses", s.sense_workers)
+	var list := candidates()
 
 	for c in chunks:
 		var orders := ranked[c] as Array
@@ -88,7 +129,7 @@ func _perceive_due(due: Array[GSNpcInstance]) -> void:
 			var npc := due[c * GSNpcSpawner.SENSE_CHUNK + k]
 			var before := npc.target_id
 			npc.sense_quiet = orders[k].is_empty()
-			var after := s.senses.decide(npc, s._candidates, orders[k],
+			var after := s.senses.decide(npc, list, orders[k],
 				packed.index_of(npc.target_id), s._now)
 
 			if after != before:
@@ -167,7 +208,7 @@ func _apply(npc: GSNpcInstance, target: int, flags: int, now: float) -> void:
 	if target == _CLEAR:
 		npc.target_id = &""
 	elif target >= 0:
-		npc.target_id = (s._candidates[target] as GSNpcSenses.Candidate).id
+		npc.target_id = packed.names[target] if rows else (s._candidates[target] as GSNpcSenses.Candidate).id
 
 	if flags & _SEEN:
 		npc.target_seen_at = now
@@ -200,6 +241,7 @@ func _verify_native(due: Array[GSNpcInstance], out: PackedInt32Array) -> void:
 		hearing[i] = npc.def.hearing_range
 		own[i] = packed.faction_of(npc.def.faction)
 
+	var list := candidates()
 	var orders := GSNpcSenses.rank_many(0, n, here, sight, hearing, own, packed.positions,
 		packed.loudness, packed.factions, s.limits.sense_candidate_cap)
 
@@ -213,7 +255,7 @@ func _verify_native(due: Array[GSNpcInstance], out: PackedInt32Array) -> void:
 		want.target_since = npc.target_since
 		_apply(want, out[k * 2], out[k * 2 + 1], now)
 		npc.sense_quiet = orders[k].is_empty()
-		var after := senses.decide(npc, s._candidates, orders[k], packed.index_of(npc.target_id), now)
+		var after := senses.decide(npc, list, orders[k], packed.index_of(npc.target_id), now)
 
 		if want.target_id != npc.target_id or want.target_seen_at != npc.target_seen_at \
 				or want.engaged_at != npc.engaged_at or want.target_since != npc.target_since \
@@ -230,7 +272,7 @@ func reclaim() -> void:
 	if s.limits == null or s.limits.reclaim_distance <= 0.0:
 		return
 
-	if s._candidates.is_empty():
+	if s.candidate_count() == 0:
 		# Nobody to be far from. Reclaiming here would empty a server the moment its
 		# last player disconnected, and a dedicated server between rounds is exactly
 		# that — with the wave it is about to hand the next player already spawned.
@@ -256,11 +298,15 @@ func reclaim() -> void:
 		var nearest_sq := INF
 		var position := npc.position()
 
-		for entry in s._candidates:
-			var cand := entry as GSNpcSenses.Candidate
+		if rows:
+			for at in packed.positions:
+				nearest_sq = minf(nearest_sq, position.distance_squared_to(at))
+		else:
+			for entry in s._candidates:
+				var cand := entry as GSNpcSenses.Candidate
 
-			if cand != null:
-				nearest_sq = minf(nearest_sq, position.distance_squared_to(cand.position))
+				if cand != null:
+					nearest_sq = minf(nearest_sq, position.distance_squared_to(cand.position))
 
 		if nearest_sq > limit_sq:
 			s.reclaim_count += 1

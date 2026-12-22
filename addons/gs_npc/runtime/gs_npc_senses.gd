@@ -225,10 +225,36 @@ class Packed:
 	var factions := PackedInt32Array()
 	## Each candidate's id as the index of the first candidate with it (-1 for a missing one).
 	var firsts := PackedInt32Array()
+	## The ids of [method fill_rows], as the caller's own Array; empty after [method fill].
+	var names: Array = []  # perf-lint: allow untyped_array compared by identity, as the native Array comes
 	var _faction_ids: Dictionary = {}
 	var _index: Dictionary = {}
 
+	## [method fill] from columns, everybody of [param faction]. Ids and factions are kept while [param p_names] is the
+	## same Array; the columns are taken as they are.
+	func fill_rows(p_names: Array, p_positions: PackedVector3Array, p_loudness: PackedFloat64Array, faction: StringName) -> void:  # perf-lint: allow untyped_array as above
+		positions = p_positions
+		loudness = p_loudness
+
+		if is_same(p_names, names) and factions.size() == p_names.size() and (names.is_empty() or _faction_ids.has(faction)):
+			return
+
+		names = p_names
+		var n := names.size()
+		factions.resize(n)
+		factions.fill(0)
+		firsts.resize(n)
+		_faction_ids.clear()
+		_index.clear()
+
+		if n > 0:
+			_faction_ids[faction] = 0
+
+		for i in n:
+			firsts[i] = _index.get_or_add(names[i], i)
+
 	func fill(candidates: Array) -> void:
+		names = []  # perf-lint: allow alloc drops the caller's rows; a list and rows are never mixed in one tick
 		var n := candidates.size()
 		positions.resize(n)
 		loudness.resize(n)

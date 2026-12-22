@@ -270,9 +270,9 @@ func answer_paths() -> void:
 
 
 ## What the NPCs may perceive this tick. Called by the host before [method tick].
-## Pushed, not pulled, which keeps GameSpice Combat and GameSpice Net out of this addon: a candidate is an id,
-## a position, a faction and a loudness.
+## Pushed, not pulled, which keeps GameSpice Combat and Net out: an id, a position, a faction and a loudness each.
 func set_candidates(candidates: Array) -> void:
+	_perception.rows = false
 	_candidates = candidates
 	_candidate_positions.clear()
 
@@ -283,26 +283,28 @@ func set_candidates(candidates: Array) -> void:
 			_candidate_positions[cand.id] = cand.position
 
 
+## [method set_candidates] as columns, all of [param faction]: see [method GSNpcPerception.take_rows].
+func set_candidate_rows(names: Array, positions: PackedVector3Array, loudness: PackedFloat64Array, faction: StringName) -> void:  # perf-lint: allow untyped_array kept and compared by identity, as the native Array comes
+	_perception.take_rows(names, positions, loudness, faction)
+
+
 ## Every candidate's position from the last [method set_candidates] (what a level-of-detail scheduler measures from).
 func candidate_positions() -> Array:
-	return _candidate_positions.values()
+	return Array(_perception.packed.positions) if _perception.rows else _candidate_positions.values()  # perf-lint: allow alloc asked by a scheduler, and values() makes one too
 
 
 ## Where a candidate was when the list was last set, or [param fallback].
 func candidate_position(id: StringName, fallback: Vector3 = Vector3.ZERO) -> Vector3:
-	var found: Variant = _candidate_positions.get(id)
-	return found if found is Vector3 else fallback
+	return _perception.position_of(id, fallback)
 
 
 func candidate_count() -> int:
-	return _candidates.size()
+	return _perception.packed.positions.size() if _perception.rows else _candidates.size()
 
 
-## The candidates last handed to [method set_candidates], as the same array (not a copy, which a per-tick
-## copy of every player would make costly). Treat it as read-only. Lets a pack read who the NPCs
-## perceive without reaching for the private field.
+## The candidates last set, as the same array (rows are made into one when asked). Treat it as read-only.
 func candidates() -> Array:
-	return _candidates
+	return _perception.candidates()
 
 
 ## One simulated tick: perceive, think, reclaim.

@@ -15,5 +15,6 @@ extends RefCounted
 # 13: GSNpcNavPieces (a native search's pieces: filtered plans skip unreachable goals).
 # 14: GSNpcNavGraph.reaching, _pieces_reached; GSNpcNavPieces.grouped, groups_of (partial ends read pieces, not rings).
 # 15: GSNpcNavNativeSearch (a filter's AStar3D searched in gs-sim GSSimNavSearch under npc_native_nav).
-const LEVEL := 15
+# 16: GSNpcSpawner.set_candidate_rows (the candidates as columns, no object per player).
+const LEVEL := 16
 const OLDEST := 1
