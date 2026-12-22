@@ -262,6 +262,54 @@ func _test_senses_quiet() -> void:
 	_done()
 
 
+## gs-sim's native pass (on by default) answers every NPC as the script pass does, over ticks with candidates that
+## move in and out of reach, a candidate cap and a sight blocker. Only CI, which has no gs-sim, may waive it.
+func _test_senses_native() -> void:
+	_section("senses: the native pass")
+
+	var limits := _limits()
+	limits.sense_period_ticks = 1
+	limits.sense_candidate_cap = 4
+	limits.per_kind_cap = 100
+	limits.burst_cap = 100
+	var spawner := _spawner(limits)
+	spawner.catalogue.get_npc(&"critter").require_line_of_sight = true
+	spawner.senses.native_verify = true
+	spawner.senses.commitment_grace = 0.05
+	spawner.senses.add_sight_blocker(Vector3(6.0, 1.0, 3.0), 2.0)
+	var npcs: Array = []
+
+	for i in 40:
+		npcs.append(spawner.spawn(&"critter", Vector3(float(i % 8) * 3.0, 0, float(i / 8) * 3.0)))
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var committed := 0
+
+	for t in 30:
+		var list: Array = []
+
+		for i in 20:
+			list.append(_candidate(StringName("c%d" % i),
+				Vector3(rng.randf_range(-30.0, 50.0), 0, rng.randf_range(-30.0, 40.0))))
+
+		spawner.set_candidates(list)
+		spawner.tick(1.0 / 60.0)
+
+		for npc in npcs:
+			committed += 1 if npc.has_target() else 0
+
+	var installed := ClassDB.class_exists(GSNpcSenses.NATIVE_CLASS)
+	var waived := not installed and OS.has_environment("CI")
+	_check(installed or waived, "gs-sim's GSSimSenses is loaded")
+	_check(waived or (spawner.senses.native_decided > 0 and spawner.senses.native_mismatches == 0),
+		"the native pass answers every NPC as the script does",
+		"%d decided, %d mismatched" % [spawner.senses.native_decided, spawner.senses.native_mismatches])
+	_check(committed > 100, "and the run had targets to agree about (%d commitments)" % committed)
+	spawner.queue_free()
+	_done()
+
+
 ## The candidate cap keeps the nearest within reach, never the first in list order.
 func _test_senses_cap() -> void:
 	_section("senses: the candidate cap")
