@@ -77,6 +77,8 @@ var _next_blocker: int = 1
 var _one_packed := Packed.new()
 var _one_keys := PackedInt64Array()
 var _one_order := PackedInt32Array()
+## [method update_targets]'s [GSNpcSensesBatch], loaded by path: it names this class, and a loop of names never unloads.
+var _batch: RefCounted = null
 
 
 ## Registers a sight-blocking sphere (smoke) and returns its id. Sight only; hearing passes through.
@@ -212,6 +214,21 @@ func update_target(npc: GSNpcInstance, candidates: Array, now_arg: float,
 	rank_into(npc.position(), reach_of(npc), npc.def.hearing_range, packed.faction_of(npc.def.faction),
 		packed.positions, packed.loudness, packed.factions, candidate_cap, _one_keys, _one_order)
 	return decide(npc, candidates, _one_order, held, now_arg)
+
+
+## [method update_target] for each of [param npcs] in one pass, native when [method native] answers: what a game that
+## runs its own NPCs calls once a tick. The answers are on the NPCs. A subclass gets one [method update_target] each.
+func update_targets(npcs: Array[GSNpcInstance], candidates: Array, now_arg: float, candidate_cap: int = 32) -> void:  # perf-lint: allow untyped_array the candidates are a plain Array in every senses call
+	if get_script() != GSNpcSenses:
+		for npc in npcs:
+			var _target := update_target(npc, candidates, now_arg, candidate_cap)
+		return
+
+	if _batch == null:
+		_batch = load("res://addons/gs_npc/runtime/gs_npc_senses_batch.gd").new()
+
+	now = now_arg
+	_batch.update(self, npcs, candidates, now_arg, candidate_cap)
 
 
 ## Candidates as packed arrays, built once a tick on the main thread: what [method rank] reads,

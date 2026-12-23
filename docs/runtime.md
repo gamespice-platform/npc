@@ -40,6 +40,8 @@ Perception is the single biggest cost in the addon, so it is **staggered**: `sen
 
 **The pass can run native** (`GSNpcSenses.native_enabled`, on by default). With it on and gs-sim's `GSSimSenses` loaded (looked up by name, so nothing breaks without the library), `GSNpcPerception.perceive` hands the tick's due NPCs, the packed candidates and the live blockers to gs-sim in one call, which ranks, decides and casts the sight rays in the script's order and precision; the script then writes each NPC's result and emits `target_changed` as before. A subclass of `GSNpcSenses` keeps the script, since it may override `decide`. `native_verify` runs the script beside every native pass and counts disagreements in `native_mismatches`; game-zombie-zone's `headless_native_senses` is the parity suite. At 120 zombies it took senses from 4.08 to 2.38 ms a tick.
 
+**A game that keeps its own NPCs calls `GSNpcSenses.update_targets` once a tick**, not `update_target` per NPC: the candidates are packed once and `GSNpcSensesBatch` (the pass the spawner uses too) answers every NPC in one native call, or in script by the same rule without the library. `native_verify` counts the same way there. A subclass gets one `update_target` per NPC, so its overrides hold; `update_target` itself is always script.
+
 ### `sight_scale` is per NPC, the definition's range per kind
 
 `GSNpcInstance.sight_scale` multiplies `GSNpcDef.sight_range` for one NPC. How far a kind can see belongs in the catalogue; how attentive this one is belongs to its character, and gs-npc-ai's brain writes the character's `alertness` here. Sight only: hearing is a loudness the game measured, and scaling it would be an NPC that hears a footstep further than the footstep travels.
@@ -88,6 +90,10 @@ The spawner holds every scene and brain script it loads for as long as it lives,
 ### `face` from somewhere that is not a place does nothing
 
 A body far enough out that a metre cannot move it (one fallen out of a map and still falling, one flung to infinity) is skipped rather than handed to `look_at`, which printed its refusal once a think per such NPC (game-zombie-zone's mall, sixty-five times in a run). Taking such an NPC out of the world is the game's job.
+
+## Steers can move together
+
+`GSNpcSpawner.steering.enabled = true` (off by default) queues each `steer_toward` on a 3D body while the brains think and moves them all afterwards, in the brains' order, in one call to gs-sim's `GSSimNpcSteer`; without the library, or with `steering.native_enabled` off, the queue runs `_steer_body` in script. It is opt-in because the order changes: a brain that thinks later in the tick sees the earlier bodies where they were, and a brain that reads its own position right after steering does too. `face`, `halt` and a second `steer_toward` in the same tick move the queued step first. 2D bodies, and a brain that overrides `face` or `_steer_body`, move at once in script as before. `move_and_slide` is the engine's either way; what the call saves is the script around it. `steering.describe()` has the counters.
 
 ## Thinking as gather, decide, apply
 

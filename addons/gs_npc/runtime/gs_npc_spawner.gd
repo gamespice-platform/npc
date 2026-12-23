@@ -164,6 +164,9 @@ var _perception: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_perceptio
 var _spawning: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_spawning.gd").new(self)
 var _proximity: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_proximity.gd").new(self)
 
+## The tick's steers in one batch (a [GSNpcSteering]), off until `steering.enabled`.
+var steering: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_steering.gd").new()
+
 ## Instance id -> GSNpcInstance.
 var _npcs: Dictionary = {}
 
@@ -325,13 +328,14 @@ func tick(delta: float) -> void:
 func _think(delta: float) -> void:
 	_split.clear(); _gathered.clear()
 	_pacing.sync()
-
+	steering.begin()
 	_pacing.think(delta, _split, _gathered)
 
 	if not _split.is_empty():
 		_decide_and_apply(_split, _gathered)
 		_split.clear(); _gathered.clear()  # A removed NPC's brain is not kept until the next tick.
 
+	steering.flush()
 	answer_paths()
 
 
@@ -784,12 +788,8 @@ func describe_lines() -> PackedStringArray:
 	var out := PackedStringArray()
 
 	out.append("npcs         %d (%d cost)" % [_npcs.size(), world_cost()])
-	out.append("limits       %s" % (
-		limits.describe_summary() if limits != null else "none"
-	))
-	out.append("navigation   %s" % (
-		"%d points" % nav.data.point_count() if has_nav() else "none"
-	))
+	out.append("limits       %s" % (limits.describe_summary() if limits != null else "none"))
+	out.append("navigation   %s" % ("%d points" % nav.data.point_count() if has_nav() else "none"))
 	out.append("spawned %d  killed %d  reclaimed %d  refused %d" % [
 		spawn_count, kill_count, reclaim_count, refusal_count
 	])

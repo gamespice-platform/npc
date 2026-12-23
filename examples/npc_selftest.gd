@@ -1,16 +1,16 @@
-extends "res://examples/selftest/path_worker_tests.gd"
+extends "res://examples/selftest/native_batch_tests.gd"
 
 ## Proves the population holds, the senses commit, the graph paths and nothing leaks.
 ## [b]The tests that matter are the ones no count can pass by accident[/b]: a target that flickers between two people,
 ## a graph that joins a walkway to the floor below, a reclaim that deletes what is chasing someone. Real nodes, real tree.
 
 
-const CHECKS := 243 + 23 + 15 + 6 + 3 + 4 + 4 + 3 + 13 + 4 + 2 + 11 + 3 + 3 + 3 + 2 + 3 + 2 + 3 + 2 + 11 + 4 + 2 + 2 + 8 + 5 + 8 + 2 + 4 + 1 + 1 + 5 + 6 + 2 + 45 + 3 + 3 + 4 + 2 + 3 + 4 + 3 + 5
+const CHECKS := 243 + 23 + 15 + 6 + 3 + 4 + 4 + 3 + 13 + 4 + 2 + 11 + 3 + 3 + 3 + 2 + 3 + 2 + 3 + 2 + 11 + 4 + 2 + 2 + 8 + 5 + 8 + 2 + 4 + 1 + 1 + 5 + 6 + 2 + 45 + 3 + 3 + 4 + 2 + 3 + 4 + 3 + 5 + 5 + 9
 
 ## Sections entered against sections that ran to their last line. A runtime error inside a section aborts that
 ## function and nothing says so; a section that bailed early after a failed guard counts as unfinished on purpose.
 ## CHECKS is the other half; see docs/testing.md.
-const SECTIONS := 50
+const SECTIONS := 52
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
@@ -46,7 +46,7 @@ func _run() -> void:
 	_test_senses_cap()
 	_test_senses_pruning()
 	_test_senses_workers()
-	_test_senses_native()
+	_test_native_passes()
 	_test_senses_quiet()
 	_test_senses_blind_and_smoke()
 	_test_target_since()

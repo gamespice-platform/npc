@@ -17,6 +17,7 @@ var director: Node = null:
 		_dir_pace_changed = value != null and value.has_method(&"pace_changed")
 		_dir_candidates = value != null and value.has_method(&"candidate_position")
 		_dir_paths = value != null and value.has_method(&"path_toward")
+		_steering = value.get(&"steering") as RefCounted if value != null else null
 
 ## Simulated seconds since this brain was attached. Never a wall clock: an NPC that
 ## thought in wall time would move at a different speed on a server under load.
@@ -30,6 +31,10 @@ var _dir_paces := false
 var _dir_pace_changed := false
 var _dir_candidates := false
 var _dir_paths := false
+
+## The director's [GSNpcSteering], untyped because it names this class, and this brain's place in its queue (-1: none).
+var _steering: RefCounted = null
+var _steer_slot := -1
 
 ## The counters a brain that keeps none of its own hands over: [since, owed, every]. Read only.
 const _PACE_START: Array = [0, 0.0, 1]
@@ -61,6 +66,7 @@ func unbind() -> void:
 	npc = null
 	director = null
 	path = null
+	_steer_slot = -1
 
 
 ## One simulated tick.
@@ -226,10 +232,25 @@ func steer_along_path(to: Vector3, speed: float, delta: float) -> void:
 
 ## Drives the body's horizontal velocity toward [param to] at [param speed].
 ## Works on a [CharacterBody3D], a [RigidBody3D] or a plain [Node3D]: the body is the definition's scene.
+## With the director's [member GSNpcSteering.enabled] the body moves after every brain has thought.
 func steer_toward(to: Vector3, speed: float, delta: float) -> void:
 	if npc == null or not npc.is_alive():
 		return
 
+	_settle_steer()
+
+	if _steering == null or not _steering.add(self, to, speed, delta):
+		_steer_body(to, speed, delta)
+
+
+## A steer still queued goes first, so what comes after it in the same tick finds the body moved.
+func _settle_steer() -> void:
+	if _steer_slot >= 0:
+		_steering.settle(self)
+
+
+## The step itself, which gs-sim's `GSSimNpcSteer` repeats for a queue of 3D bodies.
+func _steer_body(to: Vector3, speed: float, delta: float) -> void:
 	var direction := to - npc.position()
 	direction.y = 0.0
 
@@ -290,6 +311,8 @@ func face(direction: Vector3) -> void:
 	if npc == null or not npc.is_alive():
 		return
 
+	_settle_steer()
+
 	var flat := Vector3(direction.x, 0.0, direction.z)
 
 	if flat.length() < 0.001:
@@ -316,6 +339,8 @@ func face(direction: Vector3) -> void:
 func halt() -> void:
 	if npc == null or not npc.is_alive():
 		return
+
+	_settle_steer()
 
 	var body := npc.node
 
