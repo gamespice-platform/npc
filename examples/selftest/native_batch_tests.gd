@@ -302,8 +302,9 @@ func _test_prey() -> void:
 func _prey_run(rows: Array, native: bool) -> Array:
 	GSNpcPrey.native = native
 	var spawner := _spawner()
-	var prey: GSNpcPrey = spawner._perception.prey
-	var packed := spawner._perception.packed
+	var perception: GSNpcPerception = spawner._perception
+	var prey: GSNpcPrey = perception.prey
+	var packed := perception.packed
 	var out: Array = []
 	prey.feed(rows)
 	out.append(_listed(spawner))
@@ -350,11 +351,12 @@ func _reclaim_run(native: bool) -> Array:
 	var limits := _limits()
 	limits.reclaim_distance = 40.0
 	limits.reclaim_grace = 0.0
+	limits.per_kind_cap = 0
 	var spawner := _spawner(limits)
 	var npcs: Array[GSNpcInstance] = []
 
 	for i in 30:
-		npcs.append(spawner.spawn(&"walker", Vector3(i * 7.0, 0.0, 300.0 if i % 4 == 0 else 0.0)))
+		npcs.append(spawner.spawn(&"walker", Vector3(i * 3.0, 0.0, 300.0 if i % 4 == 0 else 0.0)))
 
 	spawner.removed.connect(func(_npc: Variant, _reason: Variant = null) -> void:
 		if npcs[3].is_alive():
