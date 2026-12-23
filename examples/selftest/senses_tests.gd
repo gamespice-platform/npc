@@ -161,6 +161,7 @@ func _test_senses_workers() -> void:
 	limits.per_kind_cap = 100
 	limits.burst_cap = 100
 	var spawner := _spawner(limits)
+	spawner.senses.native_enabled = false  # The native pass takes the place of the workers.
 	var npcs: Array = []
 
 	for i in 40:
