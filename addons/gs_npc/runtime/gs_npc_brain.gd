@@ -249,7 +249,7 @@ func _settle_steer() -> void:
 		_steering.settle(self)
 
 
-## The step itself, which gs-sim's `GSSimNpcSteer` repeats for a queue of 3D bodies.
+## The step itself, which gs-sim's `GSSimNpcSteer` repeats for a queue of bodies.
 func _steer_body(to: Vector3, speed: float, delta: float) -> void:
 	var direction := to - npc.position()
 	direction.y = 0.0

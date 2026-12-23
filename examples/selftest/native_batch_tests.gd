@@ -19,6 +19,9 @@ func _test_native_passes() -> void:
 	_test_senses_native()
 	_test_update_targets()
 	_test_steering()
+	_test_steering_flat()
+	_test_prey()
+	_test_reclaim_native()
 
 
 func _waived(native_class: StringName) -> bool:
@@ -32,12 +35,14 @@ func _test_update_targets() -> void:
 	def.require_line_of_sight = true
 	def.sight_range = 30.0
 	var alone := GSNpcSenses.new()
+	alone.native_enabled = false
+	var single := GSNpcSenses.new()
 	var script := GSNpcSenses.new()
 	script.native_enabled = false
 	var native := GSNpcSenses.new()
 	native.native_verify = true
 	var counting := CountingSenses.new()
-	var all: Array[GSNpcSenses] = [alone, script, native, counting]
+	var all: Array[GSNpcSenses] = [alone, script, native, counting, single]
 	var groups: Array = []
 
 	for senses in all:
@@ -52,7 +57,7 @@ func _test_update_targets() -> void:
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var differ := PackedInt32Array([0, 0, 0])
+	var differ := PackedInt32Array([0, 0, 0, 0])
 	var committed := 0
 
 	for t in 30:
@@ -68,8 +73,12 @@ func _test_update_targets() -> void:
 			alone.update_target(npc, list, now, 4)
 			committed += 1 if npc.has_target() else 0
 
-		for g in range(1, 4):
-			all[g].update_targets(groups[g], list, now, 4)
+		for npc: GSNpcInstance in groups[4]:
+			single.update_target(npc, list, now, 4)
+
+		for g in range(1, 5):
+			if g < 4:
+				all[g].update_targets(groups[g], list, now, 4)
 
 			for i in 30:
 				var want: GSNpcInstance = groups[0][i]
@@ -86,6 +95,9 @@ func _test_update_targets() -> void:
 	_check(_waived(GSNpcSenses.NATIVE_CLASS) or (native.native_decided == 900 and native.native_mismatches == 0),
 		"every NPC went through the native pass and matched the script beside it",
 		"%d decided, %d mismatched" % [native.native_decided, native.native_mismatches])
+	_check(differ[3] == 0, "and so does one update_target per NPC with the library", "%d differ" % differ[3])
+	_check(_waived(GSNpcSenses.NATIVE_CLASS) or single.native_decided == 900, "which decided each of them",
+		"%d decided" % single.native_decided)
 	_check(counting.asked == 900 and differ[2] == 0, "a subclass is asked once per NPC, as its override expects",
 		"%d asked, %d differ" % [counting.asked, differ[2]])
 
@@ -189,3 +201,173 @@ func _check_steer_order() -> void:
 	npc.node.free()
 	other.node.free()
 	spawner.free()
+
+
+## The same for 2D bodies: the script flush, then the library when it has `steer_any`.
+func _test_steering_flat() -> void:
+	_section("steering: 2D bodies moved together")
+	var inline := _flat_run(false, false)
+	var queued := _flat_run(true, false)
+	var native := _flat_run(true, true)
+	_check(queued[2] == 200 and queued[0] == inline[0], "queued in script, every 2D body ends where an inline steer puts it",
+		"%d steered" % queued[2])
+	_check(native[0] == inline[0], "and with the library")
+	_check(_waived(GSNpcSteering.NATIVE_CLASS) or not ClassDB.class_has_method(GSNpcSteering.NATIVE_CLASS, &"steer_any")
+		or native[1] == 200, "which moved each of them", "%d native, %d script" % [native[1], native[2]])
+	_check((inline[0][0] as Transform2D).origin != Vector2.ZERO, "and they did move")
+	_done()
+
+
+## Ten 2D bodies of two kinds over 20 ticks: [transforms, native steers, script steers].
+func _flat_run(enabled: bool, native: bool) -> Array:
+	var spawner := _spawner()
+	spawner.steering.enabled = enabled
+	spawner.steering.native_enabled = native
+	var def := GSNpcDef.make(&"seer", BODY)
+	var brains: Array[GSNpcBrain] = []
+	var states: Array = []
+
+	for i in 10:
+		var body: Node2D = CharacterBody2D.new() if i % 2 == 0 else Node2D.new()
+		_world.add_child(body)
+		body.global_position = Vector2(0.0, i * 500.0)
+		var npc := GSNpcInstance.new()
+		npc.def = def
+		npc.node = body
+		npc.health = def.max_health
+		var brain: GSNpcBrain = load(BRAIN).new()
+		brain.bind(npc, spawner)
+		brains.append(brain)
+
+	for t in 20:
+		if enabled:
+			spawner.steering.begin()
+
+		for i in 10:
+			brains[i].steer_toward(Vector3(300.0 - t * 20.0, 0.0, i * 500.0 + 90.0), 60.0, 1.0 / 60.0)
+
+		spawner.steering.flush()
+
+	for brain in brains:
+		var body := brain.npc.node as Node2D
+		states.append(body.global_transform)
+		brain.unbind()
+		body.free()
+
+	var out := [states, spawner.steering.native_steered, spawner.steering.script_steered]
+	spawner.free()
+	return out
+
+
+func _test_prey() -> void:
+	_section("prey: rows and groups as candidates")
+	var rows: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+
+	for i in 40:
+		var at := Vector3(rng.randf_range(-12.0, 12.0), rng.randf_range(-5.0, 5.0), rng.randf_range(-12.0, 12.0))
+		rows.append({"id": "p%d" % i, "position": at})
+
+		if i % 3 == 0:
+			rows[i]["loudness"] = i
+
+	var bodies: Array[Node3D] = []
+
+	for i in 5:
+		var body := Node3D.new()
+		body.name = "Prey%d" % i
+		_world.add_child(body)
+		body.global_position = Vector3(i * 2.0, 0.0, 1.0)
+		body.add_to_group(&"gs_npc_test_prey")
+		bodies.append(body)
+
+	var script := _prey_run(rows, false)
+	var native := _prey_run(rows, true)
+	_check((script[0] as Array).size() == 40 and (script[1] as Array).size() == 5, "every row and every body is a candidate")
+	_check((script[2] as Array).size() > 2 and (script[3] as Array).size() < (script[2] as Array).size(),
+		"an attack reaches some of them, a cone fewer", "%d, %d" % [script[2].size(), script[3].size()])
+	_check(script[4] == PackedInt32Array([0, 2, 1]), "one gathering each, and objects only for rows of two factions", str(script[4]))
+	_check(script[5], "the names stay one Array while who is there stays the same")
+	_check(native.slice(0, 4) == script.slice(0, 4) and native[5], "the library gathers and reaches the same")
+	_check(_waived(GSNpcPrey.NATIVE_CLASS) or native[4] == PackedInt32Array([2, 0, 1]), "and it was the library", str(native[4]))
+
+	for body in bodies:
+		body.free()
+
+	_done()
+
+
+## [rows fed, group fed, targets around, targets ahead, [native, script, object] gatherings, names kept].
+func _prey_run(rows: Array, native: bool) -> Array:
+	GSNpcPrey.native = native
+	var spawner := _spawner()
+	var prey: GSNpcPrey = spawner._perception.prey
+	var packed := spawner._perception.packed
+	var out: Array = []
+	prey.feed(rows)
+	out.append(_listed(spawner))
+	var around := prey.targets_within(Vector3.ZERO, Vector3.FORWARD, 8.0, 3.5, -2.0)
+	var ahead := prey.targets_within(Vector3.ZERO, Vector3.FORWARD, 8.0, 3.5, 0.5)
+	var names: Array = packed.names
+	prey.feed_group(get_tree(), &"gs_npc_test_prey")
+	out.append(_listed(spawner))
+	out.append_array([around, ahead])
+	var counts := PackedInt32Array([prey.native_fed, prey.script_fed])
+	prey.feed([rows[0], {"id": &"other", "position": Vector3.ONE, "faction": &"wolves"}])
+	counts.append(prey.object_fed)
+	out.append(counts)
+	prey.feed(rows)
+	names = packed.names
+	prey.feed(rows)
+	out.append(is_same(names, packed.names))
+	spawner.free()
+	GSNpcPrey.native = true
+	return out
+
+
+func _listed(spawner: GSNpcSpawner) -> Array:
+	var out: Array = []
+
+	for cand: GSNpcSenses.Candidate in spawner._perception.candidates():
+		out.append([cand.id, cand.position, cand.faction, cand.loudness])
+
+	return out
+
+
+## Who is left after the sweep, with a listener that takes one more away while it runs.
+func _test_reclaim_native() -> void:
+	_section("reclaim: the native sweep")
+	var script := _reclaim_run(false)
+	var native := _reclaim_run(true)
+	_check(script.size() > 5 and script.size() < 30, "the sweep takes some", "%d left" % script.size())
+	_check(native == script, "and the library leaves the same ones", "%d and %d left" % [native.size(), script.size()])
+	_done()
+
+
+func _reclaim_run(native: bool) -> Array:
+	GSNpcPrey.native = native
+	var limits := _limits()
+	limits.reclaim_distance = 40.0
+	limits.reclaim_grace = 0.0
+	var spawner := _spawner(limits)
+	var npcs: Array[GSNpcInstance] = []
+
+	for i in 30:
+		npcs.append(spawner.spawn(&"walker", Vector3(i * 7.0, 0.0, 300.0 if i % 4 == 0 else 0.0)))
+
+	spawner.removed.connect(func(_npc: Variant, _reason: Variant = null) -> void:
+		if npcs[3].is_alive():
+			spawner.remove(npcs[3].instance_id))
+	spawner.set_candidates([_candidate(&"p", Vector3.ZERO)])
+	spawner._now = 100.0
+	spawner._perception.reclaim()
+	var left: Array = []
+
+	for i in npcs.size():
+		if npcs[i].is_alive():
+			left.append(i)
+
+	spawner.free()
+	GSNpcPrey.native = true
+	return left

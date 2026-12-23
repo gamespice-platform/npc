@@ -79,6 +79,7 @@ var _one_keys := PackedInt64Array()
 var _one_order := PackedInt32Array()
 ## [method update_targets]'s [GSNpcSensesBatch], loaded by path: it names this class, and a loop of names never unloads.
 var _batch: RefCounted = null
+var _one_due: Array[GSNpcInstance] = []
 
 
 ## Registers a sight-blocking sphere (smoke) and returns its id. Sight only; hearing passes through.
@@ -210,6 +211,17 @@ func update_target(npc: GSNpcInstance, candidates: Array, now_arg: float,
 	now = now_arg
 	var packed := _one_packed
 	packed.fill(candidates)
+	var nat := native()
+
+	if nat != null:
+		# Only the spawner's pass keeps `sense_quiet`; this one leaves it as it was.
+		var quiet := npc.sense_quiet
+		_one_due.append(npc)
+		_batched().perceive(self, nat, _one_due, packed, candidates, now_arg, candidate_cap, null)
+		_one_due.clear()
+		npc.sense_quiet = quiet
+		return npc.target_id
+
 	var held := packed.index_of(npc.target_id)
 	rank_into(npc.position(), reach_of(npc), npc.def.hearing_range, packed.faction_of(npc.def.faction),
 		packed.positions, packed.loudness, packed.factions, candidate_cap, _one_keys, _one_order)
@@ -224,11 +236,15 @@ func update_targets(npcs: Array[GSNpcInstance], candidates: Array, now_arg: floa
 			var _target := update_target(npc, candidates, now_arg, candidate_cap)
 		return
 
+	now = now_arg
+	_batched().update(self, npcs, candidates, now_arg, candidate_cap)
+
+
+func _batched() -> RefCounted:
 	if _batch == null:
 		_batch = load("res://addons/gs_npc/runtime/gs_npc_senses_batch.gd").new()
 
-	now = now_arg
-	_batch.update(self, npcs, candidates, now_arg, candidate_cap)
+	return _batch
 
 
 ## Candidates as packed arrays, built once a tick on the main thread: what [method rank] reads,

@@ -1,6 +1,6 @@
 class_name GSNpcSteering
 extends RefCounted
-## A tick's [method GSNpcBrain.steer_toward] calls on 3D bodies, moved together after every brain has thought: in one
+## A tick's [method GSNpcBrain.steer_toward] calls, moved together after every brain has thought: in one
 ## call to gs-sim's `GSSimNpcSteer` when it is loaded, else one after another in script. Same bodies, same order.
 ## A host that is not a [GSNpcSpawner] exposes one as `steering` and calls [method begin] and [method flush] itself.
 
@@ -21,6 +21,9 @@ const HOOKS: PackedStringArray = ["face", "_steer_body"]
 
 var _native: Object = null
 var _open := false
+## Whether a 2D body is queued, and whether the library moves those (gs-sim before `steer_any` does not).
+var _flat := false
+var _flat_native := false
 var _brains: Array[GSNpcBrain] = []
 var _nodes: Array = []  # perf-lint: allow untyped_array GSSimNpcSteer.steer takes a plain Array
 var _targets := PackedVector3Array()
@@ -37,8 +40,15 @@ func begin() -> void:
 
 ## Queues [param brain]'s step; false when the brain must move its body itself, now.
 func add(brain: GSNpcBrain, to: Vector3, speed: float, delta: float) -> bool:
-	if not _open or not (brain.npc.node is Node3D) or _in_script(brain):
+	if not _open or _in_script(brain):
 		return false
+
+	var flat := brain.npc.node is Node2D
+
+	if not flat and not (brain.npc.node is Node3D):
+		return false
+
+	_flat = _flat or flat
 
 	brain._steer_slot = _brains.size()
 	_brains.append(brain)
@@ -78,8 +88,12 @@ func flush() -> void:
 
 	var nat := _library()
 
+	if _flat and not _flat_native:
+		nat = null
+
 	if nat != null:
-		native_steered += nat.steer(_nodes, _targets, _speeds, _deltas)
+		native_steered += nat.steer_any(_nodes, _targets, _speeds, _deltas) if _flat \
+				else nat.steer(_nodes, _targets, _speeds, _deltas)
 
 	for i in _brains.size():
 		var brain := _brains[i]
@@ -92,6 +106,7 @@ func flush() -> void:
 		else:
 			settle(brain)
 
+	_flat = false
 	_brains.clear()
 	_nodes.clear()
 	_targets.clear()
@@ -119,6 +134,7 @@ func _library() -> Object:
 
 	if _native == null and ClassDB.class_exists(NATIVE_CLASS):
 		_native = ClassDB.instantiate(NATIVE_CLASS)
+		_flat_native = ClassDB.class_has_method(NATIVE_CLASS, &"steer_any")
 
 	return _native
 

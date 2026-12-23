@@ -13,8 +13,13 @@ var rows := false
 var _listed := false
 var _faction := &""
 
+## The spawner's [GSNpcPrey]: a game's rows as this tick's candidates, and the loops over them. By path, since that
+## class names this one.
+var prey: RefCounted
+
 func _init(spawner: GSNpcSpawner) -> void:
 	s = spawner
+	prey = load("res://addons/gs_npc/runtime/gs_npc_prey.gd").new(spawner)
 
 ## The candidates of this tick as columns: [param names] (StringNames), where each is, how loud, all of [param faction].
 ## Hand the same Array while who is in it stays the same: the names are only looked at when it is another one.
@@ -158,8 +163,9 @@ func reclaim() -> void:
 	var ids: Array = s._npcs.keys()
 	var limit_sq := s.limits.reclaim_distance * s.limits.reclaim_distance
 
-	for id in ids:
-		var found: Variant = s._npcs.get(id)
+	# From the first one too far, the script looks at each itself: a listener of a removal may change the rest.
+	for i in range(prey.first_far(ids, limit_sq), ids.size()):
+		var found: Variant = s._npcs.get(ids[i])
 
 		if not (found is GSNpcInstance):
 			continue
