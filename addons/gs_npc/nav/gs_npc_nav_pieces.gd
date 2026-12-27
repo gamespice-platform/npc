@@ -17,8 +17,9 @@ static func of(astar: AStar3D, count: int) -> PackedInt32Array:
 	if GSNpcNavNativeSearch.is_native(astar):
 		var sim: Object = astar.get_meta(&"gs_search")
 
-		if sim.has_method(&"pieces") and sim.point_count() == count:
-			var found: PackedInt32Array = sim.pieces()
+		var found: PackedInt32Array = sim.pieces() if sim.has_method(&"pieces") else PackedInt32Array()
+
+		if found.size() == count:
 			astar.set_meta(&"gs_pieces", found)
 			return found
 

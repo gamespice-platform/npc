@@ -132,32 +132,28 @@ func rebuild(p_data: GSNpcNavData) -> GSResult:
 	if GSNpcNavBuilder.native_nav and ClassDB.class_exists(&"GSSimNavBuild") and ClassDB.class_has_method(&"GSSimNavBuild", &"adjacency"):
 		_adjacency = ClassDB.instantiate(&"GSSimNavBuild").adjacency(data.points.size(), data.edges)
 	else:
-		_script_adjacency()
+		for i in data.points.size():
+			_adjacency[i] = PackedInt32Array()
+
+		var pairs := data.edges.size() / 2
+
+		for pair in pairs:
+			var a := data.edges[pair * 2]
+			var b := data.edges[pair * 2 + 1]
+
+			# Both directions: the edge list is undirected, and one direction gives an NPC that walks in and not out.
+			# Read, append, WRITE BACK: a PackedInt32Array is a value type, so `_adjacency[a]` is a copy and
+			# appending to it appends to nothing (every edge present, `find_path` empty for every pair).
+			var from_a: PackedInt32Array = _adjacency[a]
+			from_a.append(b)
+			_adjacency[a] = from_a
+
+			var from_b: PackedInt32Array = _adjacency[b]
+			from_b.append(a)
+			_adjacency[b] = from_b
 
 	_label_components()
 	return GSResult.success(self)
-
-
-func _script_adjacency() -> void:
-	for i in data.points.size():
-		_adjacency[i] = PackedInt32Array()
-
-	var pairs := data.edges.size() / 2
-
-	for pair in pairs:
-		var a := data.edges[pair * 2]
-		var b := data.edges[pair * 2 + 1]
-
-				# Both directions: the edge list is undirected, and one direction gives an NPC that walks in and not out.
-				# Read, append, WRITE BACK: a PackedInt32Array is a value type, so `_adjacency[a]` is a copy and
-				# appending to it appends to nothing (every edge present, `find_path` empty for every pair).
-		var from_a: PackedInt32Array = _adjacency[a]
-		from_a.append(b)
-		_adjacency[a] = from_a
-
-		var from_b: PackedInt32Array = _adjacency[b]
-		from_b.append(a)
-		_adjacency[b] = from_b
 
 
 ## Which connected piece of the graph each point is in, by flood fill. Filter-blind: an NPC
