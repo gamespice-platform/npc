@@ -209,7 +209,7 @@ func _run_on_graph(verb: String, args: PackedStringArray, here: Vector3, out: Di
 	var tool := GSNpcNavEdits.native()
 
 	if tool == null:
-		_fail("This needs GameSpice Sim 186 or newer.")
+		_fail("This needs GameSpice Sim 189 or newer.")
 		return
 
 	var tokens := Array(args)
