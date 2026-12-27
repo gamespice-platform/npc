@@ -83,6 +83,7 @@ func applied(base: GSNpcNavData) -> GSNpcNavData:
 
 ## {ok, lines, blob (window only: base64)}. [param here] is where the caller stands, [constant Vector3.INF]
 ## for nowhere.
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func run(verb: String, args: PackedStringArray, here: Vector3 = Vector3.INF) -> Dictionary:
 	_lines = PackedStringArray()
 	_ok = true
@@ -99,6 +100,7 @@ func run(verb: String, args: PackedStringArray, here: Vector3 = Vector3.INF) -> 
 	return out
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _open() -> void:
 	var map := str(map_fn.call())
 
@@ -108,20 +110,24 @@ func _open() -> void:
 		_effective = null
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _say(line: String) -> void:
 	_lines.append(line)
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _fail(line: String) -> void:
 	_ok = false
 	_lines.append(line)
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _base() -> GSNpcNavData:
 	return base_fn.call() as GSNpcNavData
 
 
 ## The graph with every edit so far, rebuilt only when the graph or the edits changed.
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _graph() -> GSNpcNavData:
 	var base := _base()
 
@@ -136,10 +142,12 @@ func _graph() -> GSNpcNavData:
 	return _effective
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _unsaved() -> bool:
 	return _applied_revision != edits.revision
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _oneway() -> PackedInt32Array:
 	if _unsaved() or not oneway_fn.is_valid():
 		return PackedInt32Array()
@@ -147,6 +155,7 @@ func _oneway() -> PackedInt32Array:
 	return oneway_fn.call()
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _run(verb: String, args: PackedStringArray, here: Vector3, out: Dictionary) -> void:
 	match verb:
 		"info":
@@ -189,6 +198,7 @@ func _run(verb: String, args: PackedStringArray, here: Vector3, out: Dictionary)
 			_run_on_graph(verb, args, here, out)
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _run_on_graph(verb: String, args: PackedStringArray, here: Vector3, out: Dictionary) -> void:
 	var data := _graph()
 
@@ -272,6 +282,7 @@ func _run_on_graph(verb: String, args: PackedStringArray, here: Vector3, out: Di
 
 
 ## The editor's view round [param centre]; a last argument `range=N` says how far.
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _window(tool: Object, data: GSNpcNavData, args: PackedStringArray, centre: Vector3, out: Dictionary) -> void:
 	var reach := 30.0
 
@@ -288,6 +299,7 @@ func _window(tool: Object, data: GSNpcNavData, args: PackedStringArray, centre: 
 	out["unsaved"] = _unsaved()
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _run_pair(verb: String, data: GSNpcNavData, places: Array[Vector3], here: Vector3) -> void:
 	var from := _selected
 	var to := here
@@ -327,6 +339,7 @@ func _run_pair(verb: String, data: GSNpcNavData, places: Array[Vector3], here: V
 		_edit(GSNpcNavEdits.OP_CONNECT if verb == "connect" else GSNpcNavEdits.OP_DISCONNECT, data.points[a], data.points[b])
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _edit(kind: int, a: Vector3, b: Vector3 = Vector3.ZERO, value: int = 0) -> void:
 	var error := edits.add(kind, a, b, value)
 
@@ -339,6 +352,7 @@ func _edit(kind: int, a: Vector3, b: Vector3 = Vector3.ZERO, value: int = 0) -> 
 
 
 ## Takes one position off the front of [param tokens].
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _place(tokens: Array, here: Vector3) -> Vector3:
 	var first := str(tokens.pop_front())
 
@@ -360,6 +374,7 @@ func _place(tokens: Array, here: Vector3) -> Vector3:
 	return Vector3(float(parts[0]), float(parts[1]), float(parts[2]))
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _nearest(data: GSNpcNavData, at: Vector3) -> int:
 	if at == Vector3.INF:
 		_fail("No position: give one, or `here`.")
@@ -373,6 +388,7 @@ func _nearest(data: GSNpcNavData, at: Vector3) -> int:
 	return i
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _describe(data: GSNpcNavData, i: int) -> void:
 	var marks := PackedStringArray()
 
@@ -385,6 +401,7 @@ func _describe(data: GSNpcNavData, i: int) -> void:
 		", ".join(marks) if not marks.is_empty() else "none"])
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _check(tool: Object, data: GSNpcNavData) -> void:
 	var got: Dictionary = tool.call(&"check", data.point_count(), data.edges, _oneway())
 	var unreachable: PackedInt32Array = got["unreachable"]
@@ -398,6 +415,7 @@ func _check(tool: Object, data: GSNpcNavData) -> void:
 			_say("  %s at %s" % ["unreachable" if list == unreachable else "no way back", data.points[i]])
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _info() -> void:
 	var data := _graph()
 	var cache: Dictionary = cache_fn.call() if cache_fn.is_valid() else {}
@@ -423,6 +441,7 @@ func _info() -> void:
 		ProjectSettings.globalize_path(GSNpcNavEdits.file_for(edits.map_id))])
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func _reload(force: bool) -> void:
 	var done: GSResult = reload_fn.call(force)
 

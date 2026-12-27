@@ -111,10 +111,12 @@ func spacing() -> float:
 	return grid_spacing if grid_spacing > 0.0 else point_radius
 
 
+# hot-script: rules a one-line count for console and editor readouts
 func point_count() -> int:
 	return points.size()
 
 
+# hot-script: rules a one-line count for console and editor readouts
 func edge_count() -> int:
 	return edges.size() / 2
 

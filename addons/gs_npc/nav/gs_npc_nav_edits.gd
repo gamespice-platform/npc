@@ -34,11 +34,13 @@ static func native() -> Object:
 	return ClassDB.instantiate(NATIVE) if ClassDB.class_exists(NATIVE) else null
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 static func file_for(map: String) -> String:
 	return "%s/%s.json" % [DIR, map.validate_filename()]
 
 
 ## Reads [param map]'s edits from disk; none when there is no file.
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func open(map: String) -> void:
 	map_id = map
 	ops.clear()
@@ -57,6 +59,7 @@ func open(map: String) -> void:
 				ops.append(row)
 
 
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func write() -> Error:
 	if ops.is_empty():
 		var gone := file_for(map_id)
@@ -81,6 +84,7 @@ func add(kind: int, a: Vector3, b: Vector3 = Vector3.ZERO, value: int = 0) -> Er
 
 
 ## Takes the last edit back.
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func undo() -> bool:
 	if ops.is_empty():
 		return false
@@ -100,6 +104,7 @@ func clear() -> void:
 
 
 ## Drops the stale edits of the last replay for good; how many went.
+# hot-script: menu a nav_* console command or editor request, run when an admin asks
 func forget() -> int:
 	var gone := stale.duplicate()
 	gone.reverse()
