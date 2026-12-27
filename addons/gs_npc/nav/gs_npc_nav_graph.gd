@@ -129,6 +129,23 @@ func rebuild(p_data: GSNpcNavData) -> GSResult:
 	if not valid.ok:
 		return valid.wrap("Navigation data is not usable.")
 
+	# gs-sim builds the same lists (both directions, edge order) in one call.
+	if GSNpcNavBuilder.native_nav and ClassDB.class_exists(&"GSSimNavBuild") and ClassDB.class_has_method(&"GSSimNavBuild", &"adjacency"):
+		var sim: Object = ClassDB.instantiate(&"GSSimNavBuild")
+		_adjacency = sim.adjacency(data.points.size(), data.edges)
+		var tn := _adjacency #TEMPPARITY
+		_adjacency = {} #TEMPPARITY
+		_script_adjacency() #TEMPPARITY
+		print("NAVPARITY adjacency n=%d same=%s" % [tn.size(), tn == _adjacency]) #TEMPPARITY
+	else:
+		_script_adjacency()
+
+	_label_components()
+	return GSResult.success(self)
+
+
+## [member _adjacency] without gs-sim.
+func _script_adjacency() -> void:
 	for i in data.points.size():
 		_adjacency[i] = PackedInt32Array()
 
@@ -149,9 +166,6 @@ func rebuild(p_data: GSNpcNavData) -> GSResult:
 		from_b.append(a)
 		_adjacency[b] = from_b
 
-	_label_components()
-	return GSResult.success(self)
-
 
 ## Which connected piece of the graph each point is in, by flood fill. Filter-blind: an NPC
 ## whose filter cuts a piece in two still gets the right answer from [method _search], just
@@ -163,6 +177,14 @@ func _label_components() -> void:
 	_component = PackedInt32Array()
 	_component.resize(data.points.size())
 	_component.fill(-1)
+
+	# This class's own walk is the edge list both ways, which gs-sim labels the same; a subclass's is not.
+	if get_script() == GSNpcNavGraph and GSNpcNavBuilder.native_nav and ClassDB.class_exists(&"GSSimNavBuild") \
+			and ClassDB.class_has_method(&"GSSimNavBuild", &"label"):
+		var sim: Object = ClassDB.instantiate(&"GSSimNavBuild")
+		_component = sim.label(data.points, data.edges, PackedInt32Array(), INF)["component"]
+		return
+
 	var label := 0
 
 	for seed_index in data.points.size():
