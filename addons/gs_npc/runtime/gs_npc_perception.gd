@@ -153,34 +153,11 @@ func reclaim() -> void:
 	var ids: Array = s._npcs.keys()
 	var limit_sq := s.limits.reclaim_distance * s.limits.reclaim_distance
 
-	# From the first one too far, the script looks at each itself: a listener of a removal may change the rest.
-	for i in range(prey.first_far(ids, limit_sq), ids.size()):
-		var found: Variant = s._npcs.get(ids[i])
+	# One removal at a time: a listener of a removal may change the rest.
+	var i := prey.first_far(ids, 0, limit_sq)
 
-		if not (found is GSNpcInstance):
-			continue
-
-		var npc: GSNpcInstance = found
-
-		if not npc.is_alive() or npc.has_target():
-			continue
-
-		if s._now - npc.engaged_at < s.limits.reclaim_grace:
-			continue
-
-		var nearest_sq := INF
-		var position := npc.position()
-
-		if rows:
-			for at in packed.positions:
-				nearest_sq = minf(nearest_sq, position.distance_squared_to(at))
-		else:
-			for entry in s._candidates:
-				var cand := entry as GSNpcSenses.Candidate
-
-				if cand != null:
-					nearest_sq = minf(nearest_sq, position.distance_squared_to(cand.position))
-
-		if nearest_sq > limit_sq:
-			s.reclaim_count += 1
-			s.remove(npc.instance_id, GSNpcSpawner.REASON_RECLAIMED)
+	while i < ids.size():
+		var npc: GSNpcInstance = s._npcs[ids[i]]
+		s.reclaim_count += 1
+		s.remove(npc.instance_id, GSNpcSpawner.REASON_RECLAIMED)
+		i = prey.first_far(ids, i + 1, limit_sq)

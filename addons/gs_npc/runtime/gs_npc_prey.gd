@@ -78,37 +78,19 @@ func targets_within(from: Vector3, forward: Vector3, radius: float, height: floa
 	return out
 
 
-## The first of [param ids] the reclaim sweep must look at itself: a living NPC without a target, past the grace, with no
-## candidate within the root of [param limit_sq]. [code]0[/code] without the library.
-func first_far(ids: Array, limit_sq: float) -> int:  # perf-lint: allow untyped_array Dictionary.keys() is a plain Array
+## The first of [param ids], from [param start] on, that the reclaim sweep takes: a living NPC without a target, past
+## the grace, with no candidate within the root of [param limit_sq]. The size of [param ids] when there is none, or
+## without the library (which reclaims nothing).
+func first_far(ids: Array, start: int, limit_sq: float) -> int:  # perf-lint: allow untyped_array Dictionary.keys() is a plain Array
 	var nat := library()
 
 	if nat == null:
-		return 0
-
-	var points := PackedVector3Array()
-	var slots := PackedInt32Array()
-	var grace := _spawner.limits.reclaim_grace
-
-	for i in ids.size():
-		var npc: GSNpcInstance = _spawner._npcs.get(ids[i])
-
-		if npc != null and npc.is_alive() and not npc.has_target() and _spawner._now - npc.engaged_at >= grace:
-			points.append(npc.position())
-			slots.append(i)
-
-	if slots.is_empty():
 		return ids.size()
 
 	var perception: GSNpcPerception = _spawner._perception
-	var positions := perception.packed.positions if perception.rows else _places(_spawner._candidates)
-	var nearest: PackedFloat64Array = nat.nearest_sq(points, positions)
-
-	for k in slots.size():
-		if nearest[k] > limit_sq:
-			return slots[k]
-
-	return ids.size()
+	var near: Variant = perception.packed.positions if perception.rows else _spawner._candidates
+	return nat.first_far(_spawner._npcs, ids, start, GSNpcInstance,
+		_spawner._now - _spawner.limits.reclaim_grace, near, limit_sq)
 
 
 ## Whether [param owner]'s script has its own version of one of [param hooks], which [param base] defines: the caller
