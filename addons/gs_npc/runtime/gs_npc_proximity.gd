@@ -7,9 +7,6 @@ extends RefCounted
 
 const NATIVE := &"GSSimCrowdGrid"
 
-## Kept only for gs-game's npc_native_count cvar, which still binds it; nothing reads it.
-static var native: bool = true
-
 var _spawner: GSNpcSpawner
 
 ## The live NPCs' positions and the counts [method count_near_each] last gave; reused, never shrunk below their use.
