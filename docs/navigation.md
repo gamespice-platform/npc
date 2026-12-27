@@ -108,7 +108,7 @@ still there (within 0.6 spacings on the plane, 1.2 m in height). An edit whose p
 is skipped, listed by `nav_edits`, and kept until `nav_forget_stale`, because the next rebuild may bring the
 point back. An added point stays where it was put even if the map changed under it, so check after changing a
 map. Connections are two-way only. The replay, check, window, picking and drawing are gs-sim
-`GSSimNavEdit` (158); without it the edits are not applied and the graph is the generated one.
+`GSSimNavEdit` (166); without it the edits are not applied and the graph is the generated one.
 
 `GSNpcNavTools.run(verb, args, here)` is every `nav_<verb>`, shared by a server console and an editor
 (`GSWorkbenchNavEditor`); a game gives it `base_fn`, `map_fn`, `reload_fn`, `delete_cache_fn`, `cache_fn`,
