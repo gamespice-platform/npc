@@ -7,7 +7,7 @@ func _test_nav_edits() -> void:
 	_section("navigation manual edits")
 
 	if GSNpcNavEdits.native() == null:
-		_check(false, "GameSpice Sim has GSSimNavEdit (179 or newer)")
+		_check(false, "GameSpice Sim has GSSimNavEdit (186 or newer)")
 		return
 
 	var builder := GSNpcNavBuilder.new()
