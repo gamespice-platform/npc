@@ -5,12 +5,12 @@ extends "res://examples/selftest/nav_edit_tests.gd"
 ## a graph that joins a walkway to the floor below, a reclaim that deletes what is chasing someone. Real nodes, real tree.
 
 
-const CHECKS := 243 + 23 + 15 + 6 + 3 + 4 + 4 + 3 + 13 + 4 + 2 + 11 + 3 + 3 + 3 + 2 + 3 + 2 + 3 + 2 + 11 + 4 + 2 + 2 + 8 + 5 + 8 + 2 + 4 + 1 + 1 + 5 + 6 + 2 + 45 + 3 + 3 + 4 + 2 + 3 + 4 + 3 + 5 + 5 + 9 + 14 + 1 + 12
+const CHECKS := 243 + 23 + 15 + 6 + 3 + 4 + 4 + 3 + 13 + 4 + 2 + 11 + 3 + 3 + 3 + 2 + 3 + 2 + 3 + 2 + 11 + 4 + 2 + 2 + 8 + 5 + 8 + 2 + 4 + 1 + 1 + 5 + 6 + 2 + 45 + 3 + 3 + 4 + 2 + 3 + 4 + 3 + 5 + 5 + 9 + 14 + 1 + 12 - 56
 
 ## Sections entered against sections that ran to their last line. A runtime error inside a section aborts that
 ## function and nothing says so; a section that bailed early after a failed guard counts as unfinished on purpose.
 ## CHECKS is the other half; see docs/testing.md.
-const SECTIONS := 57
+const SECTIONS := 55
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
@@ -29,8 +29,6 @@ func _run() -> void:
 	_test_limits()
 	_test_nav_data()
 	_test_nav_builder()
-	_test_nav_builder_native_parity()
-	_test_nav_points_native_parity()
 	_test_nav_graph()
 	_test_nav_at_scale()
 	_test_nav_smoothing()
@@ -163,41 +161,7 @@ func _test_nav_at_scale() -> void:
 
 	_check(not walled, "and no step of it goes through a block")
 
-	_nav_scale_native_vs_script(nav, graph, rng)
 	_done()
-
-
-func _nav_scale_native_vs_script(nav: GSNpcNavData, graph: GSNpcNavGraph, rng: RandomNumberGenerator) -> void:
-	# The native search (AStar3D) against the script A* it replaced: same path length for random pairs, with and
-	# without a filter that makes some ground dearer, and much faster. Same length, not same points (equal-cost routes tie).
-	var script_graph := GSNpcNavGraph.new(nav)
-	script_graph.use_native_search = false
-	var dear := GSNpcNavFilter.new()
-	dear.set_area_cost(GSNpcNavData.AREA_GROUND, 1.0)
-	var longer := 0
-	var native_us := 0
-	var script_us := 0
-	# Each filter's AStar3D is built on its first search; build both before timing.
-	graph.filter = dear
-	var _warm := graph.find_path(Vector3(-58, 0, -38), Vector3(58, 0, 38), 1.5)
-
-	for i in 40:
-		var a := Vector3(rng.randf_range(-58, 58), 0, rng.randf_range(-38, 38))
-		var b := Vector3(rng.randf_range(-58, 58), 0, rng.randf_range(-38, 38))
-		graph.filter = dear if i % 2 == 1 else null
-		script_graph.filter = graph.filter
-		var t0 := Time.get_ticks_usec()
-		var fast := graph.find_path(a, b, 1.5)
-		var t1 := Time.get_ticks_usec()
-		var slow := script_graph.find_path(a, b, 1.5)
-		var t2 := Time.get_ticks_usec()
-		native_us += t1 - t0
-		script_us += t2 - t1
-		if fast.is_empty() != slow.is_empty() or absf(_path_length(fast) - _path_length(slow)) > 0.01:
-			longer += 1
-
-	_check(longer == 0, "the native search finds paths as short as the script A*", "%d of 40 differ" % longer)
-	_check(native_us * 4 < script_us, "and at a fraction of the cost", "%d us against %d us" % [native_us, script_us])
 
 
 func _test_nav_smoothing() -> void:
@@ -669,7 +633,7 @@ func _test_path_workers() -> void:
 			"%s against %s" % [Vector2i(graph.searches, graph.failures) - searched, counted]
 		)
 
-	_check_copies_and_cut_index(graph, builder)
+	_check_copies(graph, builder)
 
 	var spawners := _check_spawner_paths(data, queries)
 	var threaded := GSParallel.resolve_workers(4) > 0

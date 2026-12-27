@@ -1,11 +1,10 @@
 class_name GSNpcNavNativePasses
 extends RefCounted
 
-## [GSNpcNavBuilder]'s point, neighbour, edge and cover passes in GameSpice Sim ([code]GSSimNavBuild[/code]): bit for bit the
-## script passes' data, which stay the fallback (no library, web, or [member GSNpcNavBuilder.native_enabled] off).
+## [GSNpcNavBuilder]'s point, neighbour, edge and cover passes in GameSpice Sim ([code]GSSimNavBuild[/code]). There is no script form.
 ## The builder keeps one, drives the phases and time slices through it, and owns the state each pass leaves behind.
 
-## The gs-sim class, looked up by name so nothing breaks without the library.
+## The gs-sim class, looked up by name so this script parses without the library.
 const CLASS := &"GSSimNavBuild"
 
 ## Loose points handed over per call, so a time slice can still end inside a big set.
@@ -144,7 +143,7 @@ func step_cover(b: GSNpcNavBuilder, total: int) -> void:
 	b._finish()
 
 
-## Whether the straight line between two points passes through an obstacle, as the script samples it.
+## Whether the straight line between two points passes through an obstacle, sampled every half grid step.
 func crosses(from: Vector3, to: Vector3) -> bool:
 	return _sim.crosses(from, to)
 

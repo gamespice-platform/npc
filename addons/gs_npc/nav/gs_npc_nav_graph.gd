@@ -28,11 +28,6 @@ var searches: int = 0
 ## How many of those failed to reach the goal.
 var failures: int = 0
 
-## Whether [method find_path] searches with Godot's [AStar3D] (native) rather than the script A* in [method _search]. On by default.
-## Measured: on 15-18 thousand points the script search was 3 ms a path and over half the server's tick; native is 0.1 ms.
-## The script search stays as the test reference. Equal-cost routes may differ between the two; both are deterministic.
-var use_native_search: bool = true
-
 ## One [AStar3D] per filter signature (see [method _native_for]), built on first use.
 var _native: Dictionary = {}
 
@@ -231,7 +226,7 @@ func find_path(
 	snap_radius: float = -1.0,
 	allow_partial: bool = false
 ) -> PackedVector3Array:
-	var astar: AStar3D = _native_for(filter) if use_native_search and is_ready() else null
+	var astar: AStar3D = _native_for(filter) if is_ready() else null
 	GSNpcNavNativeSearch.prepare(astar)
 	var answer := _plan(from, to, snap_radius, allow_partial, astar)
 	last_partial = answer.partial
@@ -267,7 +262,7 @@ class PathQuery:
 
 
 ## [method find_path] (or [method find_smooth_path]) for every query, [param workers] at a time on [GSParallel],
-## each worker on its own native search. Answers equal the one-at-a-time calls; 0, the script search or no
+## each worker on its own native search. Answers equal the one-at-a-time calls; 0 or no
 ## threads runs inline in order. Updates [member searches] and [member failures]; [member filter] is restored.
 func find_paths(queries: Array, workers: int) -> void:
 	if queries.is_empty():
@@ -280,8 +275,7 @@ func find_paths(queries: Array, workers: int) -> void:
 		return
 
 	data.build_index()
-	_line.prepare(self)
-	var n := GSParallel.resolve_workers(workers) if use_native_search else 0
+	var n := GSParallel.resolve_workers(workers)
 	var groups: Array = []  # perf-lint: allow alloc once per path batch; tasks hold its groups until GSParallel returns
 	var group_of: Dictionary = {}  # perf-lint: allow alloc once per path batch
 
@@ -298,7 +292,7 @@ func find_paths(queries: Array, workers: int) -> void:
 	# a subclass's [method neighbours] all ask it.
 	for group: Array in groups:
 		filter = (group[0] as PathQuery).filter
-		var engines: Array = _native_copies(filter, maxi(n, 1)) if use_native_search else [null]
+		var engines: Array = _native_copies(filter, maxi(n, 1))
 		# Here, before the tasks start: the walker loads its snapshot on first use, which a worker may not.
 		_bind_line(engines[0])
 		GSNpcNavNativeSearch.prepare(engines[0], engines)
@@ -331,11 +325,11 @@ func find_paths(queries: Array, workers: int) -> void:
 
 
 ## [method find_path]'s search, writing only the answer it returns, so a worker may run it.
-## [param astar] is this filter's native search (one thread at a time), or null for the script A*.
+## [param astar] is this filter's native search (one thread at a time); null only on a graph that is not ready.
 func _plan(from: Vector3, to: Vector3, snap_radius: float, allow_partial: bool, astar: AStar3D) -> PathAnswer:
 	var answer := PathAnswer.new()
 
-	if not is_ready():
+	if not is_ready() or astar == null:
 		return answer
 
 	var start := _nearest_passable(from, snap_radius)
@@ -355,7 +349,7 @@ func _plan(from: Vector3, to: Vector3, snap_radius: float, allow_partial: bool, 
 
 	# A goal in another piece cannot be reached, and a search finds that out by visiting all the start reaches.
 	# A filter cuts pieces connected() cannot see: the native search's own pieces (a stand-in's unreachable post was 27 ms).
-	var pieces := GSNpcNavPieces.groups_of(astar, data.points.size()) if filter != null and astar != null else null
+	var pieces := GSNpcNavPieces.groups_of(astar, data.points.size()) if filter != null else null
 	if (filter == null and not _component.is_empty() and not connected(start, goal)) or (pieces != null and pieces.labels[start] != pieces.labels[goal]):
 		answer.failures += 1
 
@@ -363,11 +357,7 @@ func _plan(from: Vector3, to: Vector3, snap_radius: float, allow_partial: bool, 
 			_plan_partial(from, start, _nearest_in_component(start, to, pieces), snap_radius, astar, answer)
 		return answer
 
-	if astar != null:
-		_find_native(from, to, start, goal, allow_partial, astar, answer)
-		return answer
-
-	_plan_script(from, to, start, goal, allow_partial, answer)
+	_find_native(from, to, start, goal, allow_partial, astar, answer)
 	return answer
 
 
@@ -390,60 +380,6 @@ func _plan_partial(from: Vector3, start: int, nearest: int, snap_radius: float, 
 	answer.points = partial
 
 
-## [method _plan]'s script A* half: search, then the chain walked back into [param answer].
-func _plan_script(from: Vector3, to: Vector3, start: int, goal_in: int, allow_partial: bool, answer: PathAnswer) -> void:
-	var goal := goal_in
-	var result := _search(start, goal)
-	var came_from: Dictionary = result["came_from"]
-	var reached := bool(result["reached"])
-
-	if not reached:
-		answer.failures += 1
-
-		# Detour returns a partial path to the closest node it managed to reach: walking to the
-		# near side of the wall beats standing still.
-		if not allow_partial:
-			return
-
-		goal = int(result["best"])
-
-		if goal == start:
-			return
-
-		answer.partial = true
-
-	# Walked backwards from the goal and then reversed: the search records where each point
-	# was reached FROM, so the chain only runs in that direction.
-	var chain := PackedInt32Array()
-	var walk := goal
-
-	while walk != start:
-		chain.append(walk)
-		var previous: Variant = came_from.get(walk)
-
-		if previous == null:
-			answer.failures += 1
-			answer.points = PackedVector3Array()
-			return
-
-		walk = int(previous)
-
-	chain.append(start)
-	chain.reverse()
-
-	# The caller's own ends, not the graph points nearest them, or an NPC walks back to the node
-	# before setting off; and never the goal on a partial path, which would lead through the wall.
-	var out := answer.points
-	out.append(from)
-
-	for i in chain:
-		out.append(data.points[i])
-
-	if not answer.partial:
-		out.append(to)
-
-	answer.points = out
-
 ## [method _plan]'s search and assembly in [param astar]. [param start] and [param goal] are
 ## already snapped, distinct and in one component (or a filter is set).
 func _find_native(from: Vector3, to: Vector3, start: int, goal: int, allow_partial: bool, astar: AStar3D, answer: PathAnswer) -> void:
@@ -455,7 +391,7 @@ func _find_native(from: Vector3, to: Vector3, start: int, goal: int, allow_parti
 		return
 
 	if chain[chain.size() - 1] != goal:
-		# Short of the goal: what the script search calls its best point. As there, a partial
+		# Short of the goal: the point nearest the goal it reached. A partial
 		# path is only handed out when asked for, and never with the goal on its end.
 		answer.failures += 1
 
@@ -526,8 +462,8 @@ func _native_for(with: GSNpcNavFilter) -> AStar3D:
 		if with != null and not with.passes(data.area_of(i), data.flags_of(i)):
 			astar.set_point_disabled(i, true)
 
-	# The adjacency's order, which is the edge list's: connecting in the same order as the
-	# script search reads its neighbours keeps a tie as close to its choice as it can be.
+	# The adjacency's order, which is the edge list's: connecting in the edge list's order
+	# keeps equal-cost ties stable.
 	for i in n:
 		for next in neighbours(i):
 			if next > i:
@@ -554,80 +490,6 @@ func _nearest_passable(p: Vector3, radius: float) -> int:
 
 func _passes_index(index: int) -> bool:
 	return filter.passes(data.area_of(index), data.flags_of(index))
-
-
-## Plain A* with a straight-line heuristic.
-## Returns [code]{came_from, reached, best}[/code]; best is the closest point to the goal, which a partial path is built from.
-## A dictionary, not arrays sized to the graph: this runs when an NPC repaths, not every tick.
-func _search(start: int, goal: int) -> Dictionary:
-	var goal_position := data.points[goal]
-
-	var came_from := {}  # perf-lint: allow alloc per repath search; may run on a worker thread, so no shared buffer
-	var cost_so_far := {start: 0.0}  # perf-lint: allow alloc per repath search; may run on a worker thread, so no shared buffer
-
-	var best_node := start
-	var best_heuristic := goal_position.distance_to(data.points[start])
-	var closed := {}  # perf-lint: allow alloc per repath search; may run on a worker thread, so no shared buffer
-
-		# The open list is a binary heap of [priority, index], ordered by priority then push order, so
-		# equal priorities come out as the old linear scan took them. The scan was most of a tick with
-		# a horde of forty repathing on maps of several thousand points.
-	var open := _Heap.new()
-	open.push(goal_position.distance_to(data.points[start]), start)
-
-	while not open.is_empty():
-		var current := open.pop()
-
-		# A node pushed twice (found again by a cheaper route) is expanded once: the
-		# cheaper copy came out first, and the stale one is skipped here.
-		if closed.has(current):
-			continue
-
-		closed[current] = true
-
-		if current == goal:
-			return {"came_from": came_from, "reached": true, "best": goal}  # perf-lint: allow alloc per repath search; may run on a worker thread, so no shared buffer
-
-		var here := data.points[current]
-
-		for next in neighbours(current):
-			if filter != null and not filter.passes(
-				data.area_of(next), data.flags_of(next)
-			):
-				continue
-
-			var step := here.distance_to(data.points[next])
-
-						# Step cost is length times what the destination is made of, charged on arrival, so one
-						# expensive tile in the middle of cheap ground costs something.
-			if filter != null:
-				step *= filter.cost_multiplier(
-					data.area_of(next), data.flags_of(next)
-				)
-
-			if _bad.has(next):
-				step *= float((_bad[next] as Array)[1])
-
-			var new_cost := float(cost_so_far[current]) + step
-
-			if cost_so_far.has(next) and new_cost >= float(cost_so_far[next]):
-				continue
-
-			cost_so_far[next] = new_cost
-			came_from[next] = current
-
-			var heuristic := goal_position.distance_to(data.points[next])
-
-			# Tracked on every node the search reaches rather than only on the ones it
-			# expands, so a goal walled off behind one impassable tile still yields the
-			# point on the near side of it.
-			if heuristic < best_heuristic:
-				best_heuristic = heuristic
-				best_node = next
-
-			open.push(new_cost + heuristic, next)
-
-	return {"came_from": came_from, "reached": false, "best": best_node}  # perf-lint: allow alloc per repath search; may run on a worker thread, so no shared buffer
 
 
 ## Whether a path exists at all. Cheaper to ask than to walk the result away.
@@ -665,14 +527,10 @@ func _bind_line(astar: AStar3D) -> void:
 	_line.bind(self, astar)
 
 
-## Back to the script walk until the next search or smoothing binds the native one again. A subclass that
+## Drops the walker until the next walk, search or smoothing binds it again. A subclass that
 ## drops [member _native] (its links or flags changed) calls it, so a stale snapshot never answers.
 func _unbind_line() -> void:
 	_line.unbind()
-
-
-func _crosses_cut(a: Vector3, b: Vector3) -> bool:
-	return _line.crosses_cut(self, a, b)
 
 
 ## Removes the corners a grid put in a path: from each kept waypoint, drop everything up to the furthest one
@@ -715,74 +573,3 @@ func describe() -> Dictionary:
 		"searches": searches,
 		"failures": failures,
 	}
-
-
-## A min-heap of (priority, index), with the push order as the tie-break.
-class _Heap:
-	var _priority: PackedFloat64Array = PackedFloat64Array()
-	var _order: PackedInt64Array = PackedInt64Array()
-	var _index: PackedInt32Array = PackedInt32Array()
-	var _pushed: int = 0
-
-	func is_empty() -> bool:
-		return _index.is_empty()
-
-	func push(priority: float, index: int) -> void:
-		_priority.append(priority)
-		_order.append(_pushed)
-		_index.append(index)
-		_pushed += 1
-
-		var at := _index.size() - 1
-
-		while at > 0:
-			var parent := (at - 1) >> 1
-
-			if not _less(at, parent):
-				break
-
-			_swap(at, parent)
-			at = parent
-
-	func pop() -> int:
-		var top := _index[0]
-		var last := _index.size() - 1
-		_swap(0, last)
-		_priority.resize(last)
-		_order.resize(last)
-		_index.resize(last)
-
-		var at := 0
-
-		while true:
-			var left := at * 2 + 1
-			var right := left + 1
-			var smallest := at
-
-			if left < last and _less(left, smallest):
-				smallest = left
-			if right < last and _less(right, smallest):
-				smallest = right
-			if smallest == at:
-				break
-
-			_swap(at, smallest)
-			at = smallest
-
-		return top
-
-	func _less(a: int, b: int) -> bool:
-		if _priority[a] != _priority[b]:
-			return _priority[a] < _priority[b]
-		return _order[a] < _order[b]
-
-	func _swap(a: int, b: int) -> void:
-		var p := _priority[a]
-		_priority[a] = _priority[b]
-		_priority[b] = p
-		var o := _order[a]
-		_order[a] = _order[b]
-		_order[b] = o
-		var i := _index[a]
-		_index[a] = _index[b]
-		_index[b] = i

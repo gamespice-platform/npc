@@ -145,12 +145,6 @@ addons/gs_npc/runtime/gs_npc_drive.gd::grab::hot_gdscript	5
 addons/gs_npc/runtime/gs_npc_drive.gd::release::hot_gdscript	5
 addons/gs_npc/runtime/gs_npc_drive.gd::take_pressed::hot_gdscript	3
 addons/gs_npc/runtime/gs_npc_drive.gd::wish_velocity::hot_gdscript	1
-addons/gs_npc/runtime/gs_npc_hover.gd::airborne::hot_gdscript	1
-addons/gs_npc/runtime/gs_npc_hover.gd::disable::hot_gdscript	2
-addons/gs_npc/runtime/gs_npc_hover.gd::disabled::hot_gdscript	1
-addons/gs_npc/runtime/gs_npc_hover.gd::refuel::hot_gdscript	1
-addons/gs_npc/runtime/gs_npc_hover.gd::step::hot_gdscript	41
-addons/gs_npc/runtime/gs_npc_hover.gd::throttle::hot_gdscript	10
 addons/gs_npc/runtime/gs_npc_limbs.gd::_add_tip::hot_gdscript	6
 addons/gs_npc/runtime/gs_npc_limbs.gd::_distance::hot_gdscript	11
 addons/gs_npc/runtime/gs_npc_limbs.gd::_parent_key::hot_gdscript	1

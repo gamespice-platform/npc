@@ -271,93 +271,32 @@ func nearest_point(p: Vector3, radius: float = -1.0) -> int:
 ## is `func(index: int) -> bool`; an invalid Callable accepts everything.
 func nearest_point_where(p: Vector3, radius: float, accept: Callable) -> int:
 	var limit := point_radius if radius < 0.0 else radius
-	var limit_sq := limit * limit
-	var best := -1
-	var best_sq := INF
 
 	_ensure_index()
 
-	var check := accept.is_valid()
-
-	if _native_points != null and GSNpcNavBuilder.native_nav:
-		if not check:
-			return _native_points.nearest(p, limit)
-
-		# Nearest first, ties by index: the first one accepted is the answer the loops below give.
-		for i: int in _native_points.ranked(p, limit):
-			if bool(accept.call(i)):
-				return i
-
+	if _native_points == null:
 		return -1
 
-	var pts := points
+	if not accept.is_valid():
+		return _native_points.nearest(p, limit)
 
-	var cell := _bucket_size
-	var x0 := floori((p.x - limit) / cell)
-	var x1 := floori((p.x + limit) / cell)
-	var z0 := floori((p.z - limit) / cell)
-	var z1 := floori((p.z + limit) / cell)
+	# Nearest first, ties by index: the first one accepted is the answer.
+	for i: int in _native_points.ranked(p, limit):
+		if bool(accept.call(i)):
+			return i
 
-	# A radius wider than the map would otherwise walk thousands of empty buckets; past
-	# the point where buckets outnumber points, the scan is the cheaper question.
-	if (x1 - x0 + 1) * (z1 - z0 + 1) > pts.size():
-		for i in pts.size():
-			var d_all := pts[i].distance_squared_to(p)
-			if d_all <= limit_sq and (d_all < best_sq or (d_all == best_sq and i < best)):
-				if check and not bool(accept.call(i)):
-					continue
-				best_sq = d_all
-				best = i
-		return best
-
-	for bx in range(x0, x1 + 1):
-		for bz in range(z0, z1 + 1):
-			var bucket: Variant = _buckets.get(Vector2i(bx, bz))
-
-			if bucket == null:
-				continue
-
-			for i: int in (bucket as PackedInt32Array):
-				var d_sq := pts[i].distance_squared_to(p)
-
-				if d_sq > limit_sq or d_sq > best_sq or (d_sq == best_sq and i > best):
-					continue
-
-				if check and not bool(accept.call(i)):
-					continue
-
-				best_sq = d_sq
-				best = i
-
-	return best
+	return -1
 
 
 ## Every point within [param radius] of [param p], by index, in no particular order.
 func points_within(p: Vector3, radius: float) -> PackedInt32Array:
-	var out := PackedInt32Array()
-	var limit_sq := radius * radius
-
 	_ensure_index()
 
-	var cell := _bucket_size
-	# Clamped to the occupied buckets: a huge radius must not walk billions of empty cells.
-	var x0 := maxi(floori((p.x - radius) / cell), _bucket_min.x)
-	var x1 := mini(floori((p.x + radius) / cell), _bucket_max.x)
-	var z0 := maxi(floori((p.z - radius) / cell), _bucket_min.y)
-	var z1 := mini(floori((p.z + radius) / cell), _bucket_max.y)
+	if _native_points == null or radius < 0.0:
+		return PackedInt32Array()
 
-	for bx in range(x0, x1 + 1):
-		for bz in range(z0, z1 + 1):
-			var bucket: Variant = _buckets.get(Vector2i(bx, bz))
-
-			if bucket == null:
-				continue
-
-			for i: int in (bucket as PackedInt32Array):
-				if points[i].distance_squared_to(p) <= limit_sq:
-					out.append(i)
-
-	return out
+	# Capped: the cell range of a radius past this would overflow.
+	return _native_points.ranked(p, minf(radius, 1.0e9))
 
 
 ## Builds the bucket index now if the points changed: queries from worker threads must find
@@ -369,61 +308,34 @@ func build_index() -> void:
 ## Drops the bucket index, so the next query rebuilds it. For anything that edited
 ## [member points] in place: [method add_point] and [method validate] already do.
 func invalidate_index() -> void:
-	_buckets.clear()
 	_native_points = null
 	_indexed_count = -1
 
 
-## Buckets of points by (x, z), two grid steps wide. Built on the first query after the
-## points change, never stored with the document: it is derived from the points and a copy
-## of it would be a second list that can fall out of step with the first.
-var _buckets: Dictionary = {}
-var _bucket_size: float = 4.0
-var _bucket_min := Vector2i.ZERO
-var _bucket_max := Vector2i(-1, -1)
-var _indexed_count: int = -1
-
-## GameSpice Sim's copy of the bucket index (a `GSSimNavPoints`), built beside it; null: the script answers.
-## [method nearest_point_where] asks it while [member GSNpcNavBuilder.native_nav] (cvar npc_native_nav) is on.
+## GameSpice Sim's bucket index of the points (a `GSSimNavPoints`), cells two grid steps wide. Built on the
+## first query after the points change, never stored with the document: it is derived from the points. Null
+## without the library, and then no point is ever found.
 var _native_points: Variant = null
+var _indexed_count: int = -1
 
 const NATIVE_POINTS := &"GSSimNavPoints"
 
 
-## Whether [method nearest_point_where] answers in gs-sim: its library is loaded and npc_native_nav is on.
-## The same index to the bit either way; the script loops are the specification and the web build's path.
-func is_native_index() -> bool:
-	_ensure_index()
-	return _native_points != null and GSNpcNavBuilder.native_nav
-
-
 func _ensure_index() -> void:
-	if _indexed_count == points.size() and (not _buckets.is_empty() or points.is_empty()):
+	if _indexed_count == points.size():
 		return
 
-	_buckets.clear()
-	_bucket_size = maxf(spacing() * 2.0, 1.0)
-	_bucket_min = Vector2i(2147483647, 2147483647)
-	_bucket_max = Vector2i(-2147483648, -2147483648)
-
-	for i in points.size():
-		var key := Vector2i(floori(points[i].x / _bucket_size), floori(points[i].z / _bucket_size))
-		_bucket_min = Vector2i(mini(_bucket_min.x, key.x), mini(_bucket_min.y, key.y))
-		_bucket_max = Vector2i(maxi(_bucket_max.x, key.x), maxi(_bucket_max.y, key.y))
-		var bucket: PackedInt32Array = _buckets.get(key, PackedInt32Array())
-		bucket.append(i)
-		# Written back: a PackedInt32Array out of a Dictionary is a copy.
-		_buckets[key] = bucket
-
 	_native_points = null
-
-	if ClassDB.class_exists(NATIVE_POINTS):
-		var native: Object = ClassDB.instantiate(NATIVE_POINTS)
-
-		if bool(native.call(&"build", points, _bucket_size)):
-			_native_points = native
-
 	_indexed_count = points.size()
+
+	if not ClassDB.class_exists(NATIVE_POINTS):
+		push_error("GSNpcNavData: point queries need GameSpice Sim (gs_sim), which is not loaded.")
+		return
+
+	var native: Object = ClassDB.instantiate(NATIVE_POINTS)
+
+	if bool(native.call(&"build", points, maxf(spacing() * 2.0, 1.0))):
+		_native_points = native
 
 
 ## Whether [param p] is close enough to the mesh for an NPC to stand there.

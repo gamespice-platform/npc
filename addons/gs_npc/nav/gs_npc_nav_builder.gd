@@ -73,16 +73,7 @@ var workers: int = 1
 ## worker thread turns it off (the log is main-thread) and reads [method link_report] instead.
 var log_summary := true
 
-## Whether the point, edge and cover passes run in GameSpice Sim ([GSNpcNavNativePasses]) when it is installed.
-## Off, or without the library (the web build), they run in the script below; both give the same data.
-## A game exposes it as a cvar so a suspect native build can be ruled out without a rebuild.
-var native_enabled: bool = true
-
-## The process-wide switch over every builder's [member native_enabled], read when a build begins: false keeps every
-## build on the script passes. gs-game's [code]GSGameNativeCvars[/code] binds it as the cvar [code]npc_native_nav[/code] (API 8).
-static var native_nav: bool = true
-
-## The native passes while a build runs natively; null for a script build.
+## The build's point, edge and cover passes in GameSpice Sim; made by the first [method begin].
 var _native: GSNpcNavNativePasses = null
 
 var _lock := Mutex.new()
@@ -93,12 +84,7 @@ var _phase := Phase.IDLE
 var _deadline := -1
 var _nav: GSNpcNavData = null
 var _map_id: StringName = &""
-var _seen := {}
-var _positions: Array[Vector3] = []
-var _point_areas: Array[int] = []
-var _point_flags: Array[int] = []
 var _slopes := PackedFloat32Array()
-var _near := {}
 var _cover_normal := PackedVector3Array()
 var _cover_has := PackedByteArray()
 var _unlinked := 0
@@ -110,10 +96,6 @@ var _set_index := 0
 var _set_cursor := 0
 var _cursor := 0
 var _edge_total := 0
-## Obstacle indexes by cell (see [GSNpcNavIndex]); built on first use.
-var _obstacle_cells: Dictionary = {}
-var _cover_cells: Dictionary = {}
-
 ## How many unplaceable links a build's one warning names.
 const LINK_EXAMPLES := 3
 
@@ -149,8 +131,6 @@ func add_points(
 ## Adds a box nothing may stand inside.
 func add_obstacle(box: AABB) -> void:
 	_obstacles.append(box)
-	_obstacle_cells.clear()
-	_cover_cells.clear()
 
 
 ## Forces a connection between two places the grid would not join, such as a ladder or a drop.
@@ -219,17 +199,10 @@ func begin(map_id: StringName, digest: String) -> void:
 	_nav.point_radius = point_radius
 	_nav.grid_spacing = spacing
 	_map_id = map_id
-	_seen = {}
-	_positions = []
-	_point_areas = []
-	_point_flags = []
 	_slopes = PackedFloat32Array()
-	_near = {}
 	_cover_normal = PackedVector3Array()
 	_cover_has = PackedByteArray()
 	_cancelled = false
-	_obstacle_cells.clear()
-	_cover_cells.clear()
 	_unlinked = 0
 	_deferred_links.clear()
 	_unlinked_examples = []
@@ -239,27 +212,27 @@ func begin(map_id: StringName, digest: String) -> void:
 	_set_cursor = 0
 	_cursor = 0
 	_edge_total = 0
-	_begin_native()
 	_progress = 0.0
 	_phase = Phase.FLOORS
 	_publish(0.0, "points")
 
+	# No library, no navigation: the build ends at once, empty, and says why.
+	if not _begin_native():
+		_finish()
 
-## Hands the build to [GSNpcNavNativePasses] when the native passes are on and installed.
-func _begin_native() -> void:
-	if not native_enabled or not native_nav or not GSNpcNavNativePasses.available():
+
+## Hands the settings and boxes to GameSpice Sim. False, with an error, without its library.
+func _begin_native() -> bool:
+	if not GSNpcNavNativePasses.available():
 		_native = null
-		return
+		push_error("GSNpcNavBuilder: navigation is built by GameSpice Sim (gs_sim), which is not loaded.")
+		return false
 
 	if _native == null:
 		_native = GSNpcNavNativePasses.new()
 
 	_native.begin(self)
-
-
-## Whether this build's passes run in GameSpice Sim.
-func is_native() -> bool:
-	return _native != null
+	return true
 
 
 ## Runs the build for about [param budget_ms] milliseconds (0 = to the end); returns whether it finished.
@@ -316,294 +289,34 @@ const W_EDGES := 0.65
 const W_LINKS := 0.02
 const W_COVER := 0.23
 
-## Where a floor's first row or column of points goes along one axis.
-func _first_sample(start: float, size: float) -> float:
-	if centre_narrow_floors and size <= spacing * 0.5:
-		return start + size * 0.5
-
-	return start + spacing * 0.5
-
 
 func _step_floors() -> void:
-	if _native != null:
-		_native.step_floors(self)
-		return
-
-	# One grid column of one floor per call to the loop below, so a time slice can end between columns.
-	while _floor_index < _floors.size():
-		var floor_data: Dictionary = _floors[_floor_index]
-		var area: AABB = floor_data["area"]
-		var height := float(floor_data["height"])
-		var floor_area_id := int(floor_data.get("area_id", GSNpcNavData.AREA_GROUND))
-		var floor_flags := int(floor_data.get("flags", 0))
-
-		if is_nan(_column):
-			_column = _first_sample(area.position.x, area.size.x)
-
-		while _column < area.position.x + area.size.x:
-			var z := _first_sample(area.position.z, area.size.z)
-
-			while z < area.position.z + area.size.z:
-				var p := Vector3(_column, height, z)
-				z += spacing
-
-				if _blocked(p) or GSNpcNavIndex.already_placed(p, _seen, _positions, spacing, spacing * 0.5):
-					continue
-
-				_place(p, floor_area_id, floor_flags, 0.0)
-
-			_column += spacing
-
-			if _timed_out():
-				_publish(W_POINTS * 0.5 * float(_floor_index) / float(maxi(_floors.size(), 1)), "points")
-				return
-
-		_floor_index += 1
-		_column = NAN
-
-	_phase = Phase.SETS
-	_publish(W_POINTS * 0.5, "points")
+	_native.step_floors(self)
 
 
 func _step_sets() -> void:
-	if _native != null:
-		_native.step_sets(self)
-		return
-
-	while _set_index < _point_sets.size():
-		var set_data: Dictionary = _point_sets[_set_index]
-		var pts: PackedVector3Array = set_data["points"]
-
-		while _set_cursor < pts.size():
-			var p := pts[_set_cursor]
-			_set_cursor += 1
-
-			if not (_blocked(p) or GSNpcNavIndex.already_placed(p, _seen, _positions, spacing, spacing * 0.5)):
-				_place(p, int(set_data["area_id"]), int(set_data["flags"]), float(set_data["slope"]))
-
-			if (_set_cursor & 255) == 0 and _timed_out():
-				return
-
-		_set_index += 1
-		_set_cursor = 0
-
-	_phase = Phase.POINTS
-	_cursor = 0
-	_publish(W_POINTS * 0.75, "points")
-
-
-## Records a point at a place found free.
-func _place(p: Vector3, area_id: int, point_flags: int, slope: float) -> void:
-	var cell := Vector2i(floori(p.x / spacing), floori(p.z / spacing))
-	var bucket: PackedInt32Array = _seen.get(cell, PackedInt32Array())
-	bucket.append(_positions.size())
-	_seen[cell] = bucket
-	_positions.append(p)
-	_point_areas.append(area_id)
-	_point_flags.append(point_flags)
-	_slopes.append(slope)
+	_native.step_sets(self)
 
 
 func _step_points() -> void:
-	if _native != null:
-		_native.step_points(self)
-		return
-
-	while _cursor < _positions.size():
-		_nav.add_point(_positions[_cursor], _point_areas[_cursor], _point_flags[_cursor])
-		_cursor += 1
-
-		if (_cursor & 1023) == 0 and _timed_out():
-			return
-
-	_phase = Phase.BUCKETS
-	_cursor = 0
+	_native.step_points(self)
 
 
-## Bucketed by (x, z), so each point is compared with the points near it rather than with every
-## other point. A bucket is `reach` wide, so every possible neighbour is in the three-by-three block
-## round a point's own.
 func _step_buckets() -> void:
-	if _native != null:
-		_native.step_buckets(self)
-		return
+	_native.step_buckets(self)
 
-	var reach := spacing * neighbour_reach
-
-	while _cursor < _positions.size():
-		var key := Vector2i(floori(_positions[_cursor].x / reach), floori(_positions[_cursor].z / reach))
-		var bucket: PackedInt32Array = _near.get(key, PackedInt32Array())
-		bucket.append(_cursor)
-		_near[key] = bucket
-		_cursor += 1
-
-		if (_cursor & 1023) == 0 and _timed_out():
-			return
-
-	if _obstacle_cells.is_empty() and not _obstacles.is_empty():
-		_obstacle_cells = GSNpcNavIndex.index_obstacles(_obstacles, clearance)
-
-	_phase = Phase.EDGES
-	_cursor = 0
-	_edge_total = _positions.size()
-	_publish(W_POINTS, "edges")
-
-
-const EDGE_BATCH := 64
 
 func _step_edges() -> void:
 	if _edge_total == 0:
 		_phase = Phase.LINKS
 		return
 
-	if _native != null:
-		_native.step_edges(self)
-		return
-
-	if _worker_count() > 1 and _deadline < 0 and _edge_total >= EDGE_BATCH * 4:
-		_run_parallel(_edge_chunk, W_POINTS, W_EDGES, "edges")
-
-		if _cancelled:
-			return
-
-		for parts: Variant in _chunks:
-			for part: Variant in (parts as Array):
-				var pairs: PackedInt32Array = part
-
-				for k in range(0, pairs.size(), 2):
-					_nav.connect_points(pairs[k], pairs[k + 1])
-
-		_phase = Phase.LINKS
-		_cursor = 0
-		_publish(W_POINTS + W_EDGES, "links")
-		return
-
-	while _cursor < _edge_total:
-		var last := mini(_cursor + EDGE_BATCH, _edge_total)
-		var pairs := _edges_between(_cursor, last)
-
-		for k in range(0, pairs.size(), 2):
-			_nav.connect_points(pairs[k], pairs[k + 1])
-
-		_cursor = last
-		_publish(W_POINTS + W_EDGES * float(_cursor) / float(_edge_total), "edges")
-
-		if _timed_out():
-			return
-
-	_phase = Phase.LINKS
-	_cursor = 0
-	_publish(W_POINTS + W_EDGES, "links")
-
-
-## The edges (pairs of indexes, lower first) from the points [param from] up to [param to], in the
-## order the all-pairs loop gave them.
-func _edges_between(from: int, to: int) -> PackedInt32Array:
-	var reach := spacing * neighbour_reach
-	var reach_sq := reach * reach
-	var out := PackedInt32Array()
-
-	for i in range(from, to):
-		var home := Vector2i(floori(_positions[i].x / reach), floori(_positions[i].z / reach))
-		var found := PackedInt32Array()
-
-		for dx in range(-1, 2):
-			for dz in range(-1, 2):
-				var bucket: Variant = _near.get(home + Vector2i(dx, dz))
-				if bucket != null:
-					for j: int in (bucket as PackedInt32Array):
-						if j > i:
-							found.append(j)
-
-		found.sort()
-
-		for j in found:
-			if _positions[i].distance_squared_to(_positions[j]) > reach_sq:
-				continue
-
-			# A height difference greater than a step is not a neighbour. Without this a walkway
-			# passing over a floor joins to it and an NPC paths through the air.
-			if absf(_positions[i].y - _positions[j].y) > _rise(_positions[i], _positions[j], _slopes[i], _slopes[j]):
-				continue
-
-			if _crosses_obstacle(_positions[i], _positions[j]):
-				continue
-
-			out.append(i)
-			out.append(j)
-
-	return out
-
-
-func _edge_chunk(from: int, to: int) -> Variant:
-	return _edges_between(from, to)
-
-
-func _cover_chunk(from: int, to: int) -> Variant:
-	var normals := PackedVector3Array()
-	var has := PackedByteArray()
-
-	for i in range(from, to):
-		var found := GSNpcNavIndex.cover_at(_nav, _cover_cells, _obstacles, cover_range, i)
-		normals.append(found[0])
-		has.append(1 if found[1] else 0)
-
-	return [normals, has]
+	_native.step_edges(self)
 
 
 ## [member workers] resolved: at least one, and 1 where the platform has no threads.
 func _worker_count() -> int:
 	return maxi(GSParallel.resolve_workers(workers), 1)
-
-
-## Splits the points into [member workers] ranges of whole batches, runs [param work] on each as a
-## [WorkerThreadPool] group task, waits, and leaves the results in [member _chunks] in range order.
-func _run_parallel(work: Callable, base: float, weight: float, stage_name: String) -> void:
-	var total := _positions.size()
-	var count := _worker_count()
-	var per := int(ceil(float(total) / float(count) / float(EDGE_BATCH))) * EDGE_BATCH
-	_chunks = []
-	_chunks.resize(count)
-	_chunk_work = work
-	_chunk_per = per
-	_chunk_base = base
-	_chunk_weight = weight
-	_chunk_stage = stage_name
-	_chunk_done = 0
-	_chunk_total = total
-	var group := WorkerThreadPool.add_group_task(_run_chunk, count, count, true, "gs_npc nav " + stage_name)
-	WorkerThreadPool.wait_for_group_task_completion(group)
-
-
-var _chunk_work: Callable
-var _chunk_per := 0
-var _chunk_base := 0.0
-var _chunk_weight := 0.0
-var _chunk_stage := ""
-var _chunk_done := 0
-var _chunk_total := 0
-var _chunks: Array = []
-
-func _run_chunk(index: int) -> void:
-	var from := index * _chunk_per
-	var to := mini(from + _chunk_per, _chunk_total)
-	var parts: Array = []
-
-	var at := from
-	while at < to and not _cancelled:
-		var last := mini(at + EDGE_BATCH, to)
-		parts.append(_chunk_work.call(at, last))
-		_lock.lock()
-		_chunk_done += last - at
-		var fraction := _chunk_base + _chunk_weight * float(_chunk_done) / float(maxi(_chunk_total, 1))
-		_progress = maxf(_progress, minf(fraction, 1.0))
-		_stage = _chunk_stage
-		_lock.unlock()
-		at = last
-
-	_lock.lock()
-	_chunks[index] = parts
-	_lock.unlock()
 
 
 ## Links and bridges ([GSNpcNavLinks]), then on to cover.
@@ -626,46 +339,7 @@ func _step_cover() -> void:
 		_finish()
 		return
 
-	if _native != null:
-		_native.step_cover(self, total)
-		return
-
-	if _cover_cells.is_empty() and not _obstacles.is_empty():
-		_cover_cells = GSNpcNavIndex.index_cover(_obstacles, cover_range)
-
-	if _worker_count() > 1 and _deadline < 0 and total >= EDGE_BATCH * 4:
-		_run_parallel(_cover_chunk, W_POINTS + W_EDGES + W_LINKS, W_COVER, "cover")
-
-		if _cancelled:
-			return
-
-		for parts: Variant in _chunks:
-			for part: Variant in (parts as Array):
-				var normals: PackedVector3Array = part[0]
-				var has: PackedByteArray = part[1]
-				_cover_normal.append_array(normals)
-				_cover_has.append_array(has)
-
-		_apply_cover()
-		_finish()
-		return
-
-	while _cursor < total:
-		var last := mini(_cursor + EDGE_BATCH, total)
-
-		for i in range(_cursor, last):
-			var found := GSNpcNavIndex.cover_at(_nav, _cover_cells, _obstacles, cover_range, i)
-			_cover_normal.append(found[0])
-			_cover_has.append(1 if found[1] else 0)
-
-		_cursor = last
-		_publish(W_POINTS + W_EDGES + W_LINKS + W_COVER * float(_cursor) / float(total), "cover")
-
-		if _timed_out():
-			return
-
-	_apply_cover()
-	_finish()
+	_native.step_cover(self, total)
 
 
 func _apply_cover() -> void:
@@ -696,48 +370,13 @@ func _under_feet() -> float:
 	return clearance if obstacle_under_feet < 0.0 else obstacle_under_feet
 
 
-func _blocked(p: Vector3) -> bool:
-	if _obstacle_cells.is_empty() and not _obstacles.is_empty():
-		_obstacle_cells = GSNpcNavIndex.index_obstacles(_obstacles, clearance)
-
-	var bucket: Variant = _obstacle_cells.get(
-		Vector2i(floori(p.x / GSNpcNavIndex.OBSTACLE_CELL), floori(p.z / GSNpcNavIndex.OBSTACLE_CELL))
-	)
-
-	if bucket == null:
+## Whether the straight line between two points passes through an obstacle, as GameSpice Sim samples it:
+## never true without the library. Asked by [GSNpcNavLinks] during a build.
+func _crosses_obstacle(a: Vector3, b: Vector3) -> bool:
+	if _native == null and not _begin_native():
 		return false
 
-	for index: int in (bucket as PackedInt32Array):
-		var box: AABB = _obstacles[index]
-
-		if box.end.y < p.y - _under_feet() or box.end.y + clearance < p.y or box.position.y > p.y + _overhead():
-			continue
-
-		var wide := box.grow(clearance)
-
-		if p.x >= wide.position.x and p.x <= wide.end.x and p.z >= wide.position.z and p.z <= wide.end.z:
-			return true
-
-	return false
-
-
-
-## Whether the straight line between two points passes through an obstacle.
-## Sampled, not solved: all that matters is that no sample sits inside, and the samples are
-## closer than any body that could fit through, at generation-time cost only.
-func _crosses_obstacle(a: Vector3, b: Vector3) -> bool:
-	if _native != null:
-		return _native.crosses(a, b)
-
-	# Floor-divided, minimum two: a short edge still gets its midpoint. Rounding up added samples
-	# on ramp edges that land in the under-feet band of a box beside the ramp and split the ground.
-	var steps := maxi(int(a.distance_to(b) / maxf(spacing * 0.5, 0.1)), 2)
-
-	for i in range(1, steps):
-		if _blocked(a.lerp(b, float(i) / float(steps))):
-			return true
-
-	return false
+	return _native.crosses(a, b)
 
 
 func describe() -> Dictionary:

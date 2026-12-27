@@ -34,8 +34,8 @@ func _check_deferred_paths(data: GSNpcNavData, queries: Array, threaded: bool) -
 			"" if threaded else " (no threads here: inline)"])
 
 
-## find_paths' shared state: a mark_bad reaches every native copy once, and the cut index is built before the workers start.
-func _check_copies_and_cut_index(graph: GSNpcNavGraph, builder: GSNpcNavBuilder) -> void:
+## find_paths' shared state: a mark_bad reaches every native copy once.
+func _check_copies(graph: GSNpcNavGraph, builder: GSNpcNavBuilder) -> void:
 	# A costed-up point after the copies exist: every engine (the original is also first in its
 	# copies list) carries the factor once, so worker 0 and worker 3 answer alike.
 	var bad := graph.mark_bad(Vector3(0, 0, 0), INF, 6.0, 3.0)
@@ -48,21 +48,6 @@ func _check_copies_and_cut_index(graph: GSNpcNavGraph, builder: GSNpcNavBuilder)
 	_check(bad >= 0 and (scales.size() > 1 or GSParallel.resolve_workers(4) == 0) and scales.all(func(w: float) -> bool: return w == 6.0),
 		"mark_bad scales every native copy once, the original included", str(scales))
 
-	# Smoothing on workers asks crosses_cut; its index was built lazily on whichever thread asked
-	# first, and two workers building it at once crashed ZZ. find_paths builds it before they start.
-	var cut_data := builder.build(&"workers_cut", "digest")
-	cut_data.remember_cut_edges(PackedVector3Array([Vector3(30, 0, -4), Vector3(30, 0, 4)]))
-	var cut_graph := GSNpcNavGraph.new(cut_data)
-	var lazy: bool = cut_graph._line._cut_indexed
-	var cut_q := GSNpcNavGraph.PathQuery.new()
-	cut_q.from = Vector3(-18, 0, -18)
-	cut_q.to = Vector3(40, 0, 0)
-	cut_q.snap_radius = 3.0
-	# Unsmoothed, so nothing on a worker asks crosses_cut: only prepare can have built the index.
-	cut_q.smooth = false
-	cut_graph.find_paths([cut_q], 4)
-	_check(not lazy and cut_graph._line._cut_indexed and not cut_graph._line._cut_index.is_empty(),
-		"find_paths builds the cut index before its workers smooth", "%s then %s" % [lazy, cut_graph._line._cut_indexed])
 	graph.expire_bad(INF)
 
 

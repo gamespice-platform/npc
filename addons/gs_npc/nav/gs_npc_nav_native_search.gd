@@ -2,16 +2,16 @@ class_name GSNpcNavNativeSearch
 extends RefCounted
 
 ## GameSpice Sim's copy of one filter's [AStar3D] ([code]GSSimNavSearch[/code]): [method AStar3D.get_id_path]'s answers (scores, heap, ties,
-## neighbour order) without the engine's linear open-list scan, most of a 12-16 ms path on a 600k point map. The [AStar3D] answers with no library, on web or [code]npc_native_nav[/code] off.
+## neighbour order) without the engine's linear open-list scan, most of a 12-16 ms path on a 600k point map. The [AStar3D] (the engine's C++) answers when the library did not load.
 ## Kept as meta on its [AStar3D], so a rebuilt search drops it. Loaded on the main thread ([method prepare]), then read-only and shared by path workers.
 
 const NATIVE_CLASS := &"GSSimNavSearch"
 const _META := &"gs_search"
 
 
-## Whether the native search may run: the library is loaded and [code]npc_native_nav[/code] is on.
+## Whether the native search may run: the library is loaded.
 static func available() -> bool:
-	return GSNpcNavBuilder.native_nav and ClassDB.class_exists(NATIVE_CLASS)
+	return ClassDB.class_exists(NATIVE_CLASS)
 
 
 ## Loads [param astar]'s native copy the first time and lends it to each of [param copies] (the per-worker
@@ -33,12 +33,12 @@ static func prepare(astar: AStar3D, copies: Array = []) -> void:
 
 ## Whether [param astar] searches natively right now.
 static func is_native(astar: AStar3D) -> bool:
-	return astar != null and GSNpcNavBuilder.native_nav and astar.has_meta(_META) and astar.get_meta(_META) is RefCounted
+	return astar != null and astar.has_meta(_META) and astar.get_meta(_META) is RefCounted
 
 
-## [method AStar3D.get_id_path], natively when [method prepare] loaded a copy and the switch is on.
+## [method AStar3D.get_id_path], natively when [method prepare] loaded a copy.
 static func id_path(astar: AStar3D, start: int, goal: int, allow_partial: bool) -> PackedInt64Array:
-	if GSNpcNavBuilder.native_nav and astar.has_meta(_META):
+	if astar.has_meta(_META):
 		var sim: Variant = astar.get_meta(_META)
 
 		if sim is RefCounted:

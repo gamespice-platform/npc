@@ -74,15 +74,7 @@ func _test_nav_partial() -> void:
 	_check(not reachable.is_empty(), "a reachable goal is unaffected")
 	_check(not graph.last_partial, "and is not reported as partial")
 
-	# The shortcut for a goal in another piece of the graph must end where a full search does.
-	# The script search has no shortcut, filtered or not, so it is the full search.
 	graph.filter = GSNpcNavFilter.neutral()
-	graph.use_native_search = false
-	var searched := graph.find_path(from, to, 3.0, true)
-	graph.use_native_search = true
-	_check(not searched.is_empty() and searched[searched.size() - 1].distance_to(end) < 0.01,
-		"the shortcut ends where a full search does",
-		"%s against %s" % [str(end), str(searched[searched.size() - 1]) if not searched.is_empty() else "nothing"])
 
 	# With a filter the native search's own pieces stand in for connected(), and end in the same place.
 	var searches := graph.searches
