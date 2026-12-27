@@ -13,9 +13,7 @@ static func of(astar: AStar3D, count: int) -> PackedInt32Array:
 	if astar.has_meta(&"gs_pieces"):
 		return astar.get_meta(&"gs_pieces")
 
-	# gs-sim walks its own copy of the search (the one paths are asked of), 668k points in one call.
-	GSNpcNavNativeSearch.prepare(astar)
-
+	# gs-sim walks its copy when the caller loaded one (never loaded here: a web worker may not).
 	if GSNpcNavNativeSearch.is_native(astar):
 		var sim: Object = astar.get_meta(&"gs_search")
 
