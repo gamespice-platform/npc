@@ -1,16 +1,16 @@
-extends "res://examples/selftest/native_batch_tests.gd"
+extends "res://examples/selftest/nav_edit_tests.gd"
 
 ## Proves the population holds, the senses commit, the graph paths and nothing leaks.
 ## [b]The tests that matter are the ones no count can pass by accident[/b]: a target that flickers between two people,
 ## a graph that joins a walkway to the floor below, a reclaim that deletes what is chasing someone. Real nodes, real tree.
 
 
-const CHECKS := 243 + 23 + 15 + 6 + 3 + 4 + 4 + 3 + 13 + 4 + 2 + 11 + 3 + 3 + 3 + 2 + 3 + 2 + 3 + 2 + 11 + 4 + 2 + 2 + 8 + 5 + 8 + 2 + 4 + 1 + 1 + 5 + 6 + 2 + 45 + 3 + 3 + 4 + 2 + 3 + 4 + 3 + 5 + 5 + 9 + 14 + 1
+const CHECKS := 243 + 23 + 15 + 6 + 3 + 4 + 4 + 3 + 13 + 4 + 2 + 11 + 3 + 3 + 3 + 2 + 3 + 2 + 3 + 2 + 11 + 4 + 2 + 2 + 8 + 5 + 8 + 2 + 4 + 1 + 1 + 5 + 6 + 2 + 45 + 3 + 3 + 4 + 2 + 3 + 4 + 3 + 5 + 5 + 9 + 14 + 1 + 12
 
 ## Sections entered against sections that ran to their last line. A runtime error inside a section aborts that
 ## function and nothing says so; a section that bailed early after a failed guard counts as unfinished on purpose.
 ## CHECKS is the other half; see docs/testing.md.
-const SECTIONS := 56
+const SECTIONS := 57
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
@@ -23,7 +23,6 @@ func _run() -> void:
 
 	_world = Node3D.new()
 	add_child(_world)
-
 	_test_definitions()
 	_test_catalogue()
 	_test_profiles()
@@ -74,6 +73,7 @@ func _run() -> void:
 	_test_net_sync()
 	_test_limbs()
 	_test_gore()
+	_test_nav_edits()
 
 	print("")
 	print("%d passed, %d failed" % [_passed, _failed])
