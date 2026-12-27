@@ -39,6 +39,8 @@ const _NO_BONES: Array = []
 var _gone: Dictionary = {}
 
 static var _rest_cache: Dictionary = {}
+## gs-sim's limb pick; without the library no point is in any limb.
+static var _picker: Object = ClassDB.instantiate(&"GSSimNpcLimbs") if ClassDB.class_exists(&"GSSimNpcLimbs") else null
 
 
 func setup(p_species: StringName, p_defs: Dictionary, p_view: Node3D = null) -> void:
@@ -96,18 +98,23 @@ func apply_mask(m: int) -> void:
 
 ## The nearest intact limb whose region contains [param world_point], or `&""`.
 func limb_at(world_point: Vector3) -> StringName:
-	var best: StringName = &""
-	var best_gap := 0.0
+	if _picker == null:
+		return &""
+	var names: Array[StringName] = []
+	var points := PackedVector3Array()
+	var counts := PackedInt32Array()
+	var radii := PackedFloat64Array()
 	for k in defs:
 		if _gone.has(k):
 			continue
 		var d := defs[k] as Dictionary
-		var gap := _distance(d, world_point) - float(d.get("radius", 0.3))
-		# Listed order breaks a tie, so the head (first) wins where it overlaps the neck.
-		if gap <= 0.0 and (best == &"" or gap < best_gap - 0.05):
-			best = k
-			best_gap = gap
-	return best
+		var line := points_of(d)
+		names.append(k)
+		points.append_array(line)
+		counts.append(line.size())
+		radii.append(float(d.get("radius", 0.3)))
+	var best: int = _picker.pick(points, counts, radii, world_point)
+	return names[best] if best >= 0 else &""
 
 
 ## Hurts the limb at [param world_point]. Returns the limb it severed, or `&""` (nothing there, or it held).
@@ -228,20 +235,6 @@ func _add_tip(out: PackedVector3Array, d: Dictionary) -> void:
 			out.append(out[out.size() - 1] + dir.normalized() * float(d.get("tip", 0.0)))
 	elif out.size() == 1:
 		out.append(out[0])
-
-
-func _distance(d: Dictionary, p: Vector3) -> float:
-	var pts := points_of(d)
-	if pts.is_empty():
-		return INF
-	var best := INF
-	for i in pts.size():
-		var a := pts[i]
-		var b := pts[mini(i + 1, pts.size() - 1)]
-		var ab := b - a
-		var t := 0.0 if ab.length_squared() < 0.000001 else clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
-		best = minf(best, p.distance_to(a + ab * t))
-	return best
 
 
 ## Keeps [param points] (bone to origin, as [method rest_points] returns) under a synthetic [param path] a host measured itself.
