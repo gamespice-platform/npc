@@ -1,10 +1,8 @@
 class_name GSNpcNavEdits
 extends RefCounted
-## Manual edits to a map's navigation, kept apart from the generated graph and replayed over it.
+## Manual edits to a map's navigation, kept apart from the generated graph and replayed over it (gs-sim `GSSimNavEdit`; without it none applies).
 ##
-## An edit names its points by position, so it survives a regenerate wherever the ground it names is still there.
-## One whose point is gone is [i]stale[/i]: skipped, reported, and kept in the file until [method forget].
-## Replaying is GameSpice Sim's (`GSSimNavEdit`); there is no script twin, so without it no edit is applied.
+## Points are named by position, so an edit survives a regenerate; one whose point is gone is [i]stale[/i]: skipped, reported, kept until [method forget].
 
 const DIR := "user://nav_edits"
 const NATIVE := &"GSSimNavEdit"

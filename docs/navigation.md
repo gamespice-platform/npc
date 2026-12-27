@@ -101,15 +101,6 @@ A campaign map is thousands of points (a 120 by 80 metre street at one metre is 
 
 ## Manual edits and the nav_* commands
 
-`GSNpcNavEdits` keeps a map's hand edits (add, remove, connect, disconnect, mark, unmark, area) in
-`user://nav_edits/<map>.json`, apart from any cached graph, and replays them over the graph after every load or
-build. They are stored as **positions**, never point indices, so they survive a rebuild wherever the point is
-still there (within 0.6 spacings on the plane, 1.2 m in height). An edit whose point has gone is **stale**: it
-is skipped, listed by `nav_edits`, and kept until `nav_forget_stale`, because the next rebuild may bring the
-point back. An added point stays where it was put even if the map changed under it, so check after changing a
-map. Connections are two-way only. The replay, check, window, picking and drawing are gs-sim
-`GSSimNavEdit` (189); without it the edits are not applied and the graph is the generated one.
+`GSNpcNavEdits` keeps a map's hand edits (add, remove, connect, disconnect, mark, unmark, area) in `user://nav_edits/<map>.json`, apart from any cached graph, and replays them over the graph after every load or build. They are stored as **positions**, never point indices, so they survive a rebuild wherever the point is still there (within 0.6 spacings on the plane, 1.2 m in height). An edit whose point has gone is **stale**: it is skipped, listed by `nav_edits`, and kept until `nav_forget_stale`, because the next rebuild may bring the point back. An added point stays where it was put even if the map changed under it, so check after changing a map. Connections are two-way only. The replay, check, window, picking and drawing are gs-sim `GSSimNavEdit` (189); without it the edits are not applied and the graph is the generated one.
 
-`GSNpcNavTools.run(verb, args, here)` is every `nav_<verb>`, shared by a server console and an editor
-(`GSWorkbenchNavEditor`); a game gives it `base_fn`, `map_fn`, `reload_fn`, `delete_cache_fn`, `cache_fn`,
-`path_fn` and optionally `oneway_fn`, and calls `applied(base)` wherever a graph is built or loaded.
+`GSNpcNavTools.run(verb, args, here)` is every `nav_<verb>`, shared by a server console and an editor (`GSWorkbenchNavEditor`); a game gives it `base_fn`, `map_fn`, `reload_fn`, `delete_cache_fn`, `cache_fn`, `path_fn` and optionally `oneway_fn`, and calls `applied(base)` wherever a graph is built or loaded.

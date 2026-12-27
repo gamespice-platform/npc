@@ -1,11 +1,8 @@
 class_name GSNpcNavTools
 extends RefCounted
-## The `nav_*` commands of a map's navigation: one [method run] that a server console and a nav editor both call,
-## so the two can never do different things. It runs where the graph is (the server), and a game wires it with
-## the callables below.
+## The `nav_*` commands of a map's navigation: one [method run] that a server console and a nav editor both call. It runs on the server; a game wires the callables below.
 ##
-## Edits are written to disk as they are made ([GSNpcNavEdits]) and reach the graph the NPCs walk with
-## `nav_save` (or the next load). Positions are `here`, `x y z` or `x,y,z`.
+## Edits are saved as made ([GSNpcNavEdits]) and reach the walked graph with `nav_save` or the next load. Positions are `here`, `x y z` or `x,y,z`.
 
 ## verb -> help, in the order listed. The console name is `nav_<verb>`.
 const COMMANDS := {
