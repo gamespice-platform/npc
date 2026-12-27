@@ -145,16 +145,6 @@ func effective_think_workers() -> int:
 ## (see [GSNpcPacing]). Off, every brain is called every tick and counts for itself. Same thoughts either way.
 var pacing: bool = false
 
-## Hold the pacing natively (gs-sim's `GSSimThinkPacer`) when it is loaded; the script pacer otherwise.
-var pacing_native: bool = true
-
-## Check every native pacer answer bit for bit against the script pacer ([member pacing_mismatches]); for suites.
-var pacing_verify: bool = false
-
-## Pacer answers compared, and how many differed, under [member pacing_verify].
-var pacing_checked: int = 0
-var pacing_mismatches: int = 0
-
 
 # The helpers by path, not by name: each names this class back, and a script loop stays in memory
 # for good (Godot 4.7). Their classes: GSNpcPathing, GSNpcPacing, GSNpcPerception, GSNpcSpawning, GSNpcProximity.
@@ -350,9 +340,9 @@ func pace_changed(npc: GSNpcInstance) -> void:
 	_pacing.changed(npc)
 
 
-## Whether pacing is on and held natively, as of the last tick.
+## Whether pacing is on (it needs gs-sim), as of the last tick.
 func pacing_is_native() -> bool:
-	return _pacing.native()
+	return _pacing.active()
 
 
 ## Decide for every gathered brain (pooled when allowed and every brain is thread safe), then apply in gather order.

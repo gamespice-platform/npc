@@ -319,15 +319,14 @@ func _test_prey() -> void:
 		body.add_to_group(&"gs_npc_test_prey")
 		bodies.append(body)
 
-	var script := _prey_run(rows, false)
-	var native := _prey_run(rows, true)
-	_check((script[0] as Array).size() == 40 and (script[1] as Array).size() == 5, "every row and every body is a candidate")
-	_check((script[2] as Array).size() > 2 and (script[3] as Array).size() < (script[2] as Array).size(),
-		"an attack reaches some of them, a cone fewer", "%d, %d" % [script[2].size(), script[3].size()])
-	_check(script[4] == PackedInt32Array([0, 2, 1]), "one gathering each, and objects only for rows of two factions", str(script[4]))
-	_check(script[5], "the names stay one Array while who is there stays the same")
-	_check(native.slice(0, 4) == script.slice(0, 4) and native[5], "the library gathers and reaches the same")
-	_check(_waived(GSNpcPrey.NATIVE_CLASS) or native[4] == PackedInt32Array([2, 0, 1]), "and it was the library", str(native[4]))
+	var got := _prey_run(rows)
+
+	if not _waived(GSNpcPrey.NATIVE_CLASS):
+		_check((got[0] as Array).size() == 40 and (got[1] as Array).size() == 5, "every row and every body is a candidate")
+		_check((got[2] as Array).size() > 2 and (got[3] as Array).size() < (got[2] as Array).size(),
+			"an attack reaches some of them, a cone fewer", "%d, %d" % [got[2].size(), got[3].size()])
+		_check(got[4] == PackedInt32Array([2, 1]), "one gathering each, and objects only for rows of two factions", str(got[4]))
+		_check(got[5], "the names stay one Array while who is there stays the same")
 
 	for body in bodies:
 		body.free()
@@ -335,9 +334,8 @@ func _test_prey() -> void:
 	_done()
 
 
-## [rows fed, group fed, targets around, targets ahead, [native, script, object] gatherings, names kept].
-func _prey_run(rows: Array, native: bool) -> Array:
-	GSNpcPrey.native = native
+## [rows fed, group fed, targets around, targets ahead, [native, object] gatherings, names kept].
+func _prey_run(rows: Array) -> Array:
 	var spawner := _spawner()
 	var perception: GSNpcPerception = spawner._perception
 	var prey: GSNpcPrey = perception.prey
@@ -351,7 +349,7 @@ func _prey_run(rows: Array, native: bool) -> Array:
 	prey.feed_group(get_tree(), &"gs_npc_test_prey")
 	out.append(_listed(spawner))
 	out.append_array([around, ahead])
-	var counts := PackedInt32Array([prey.native_fed, prey.script_fed])
+	var counts := PackedInt32Array([prey.native_fed])
 	prey.feed([rows[0], {"id": &"other", "position": Vector3.ONE, "faction": &"wolves"}])
 	counts.append(prey.object_fed)
 	out.append(counts)
@@ -360,7 +358,6 @@ func _prey_run(rows: Array, native: bool) -> Array:
 	prey.feed(rows)
 	out.append(is_same(names, packed.names))
 	spawner.free()
-	GSNpcPrey.native = true
 	return out
 
 
@@ -376,15 +373,12 @@ func _listed(spawner: GSNpcSpawner) -> Array:
 ## Who is left after the sweep, with a listener that takes one more away while it runs.
 func _test_reclaim_native() -> void:
 	_section("reclaim: the native sweep")
-	var script := _reclaim_run(false)
-	var native := _reclaim_run(true)
-	_check(script.size() > 5 and script.size() < 30, "the sweep takes some", "%d left" % script.size())
-	_check(native == script, "and the library leaves the same ones", "%d and %d left" % [native.size(), script.size()])
+	var left := _reclaim_run()
+	_check(left.size() > 5 and left.size() < 30, "the sweep takes some", "%d left" % left.size())
 	_done()
 
 
-func _reclaim_run(native: bool) -> Array:
-	GSNpcPrey.native = native
+func _reclaim_run() -> Array:
 	var limits := _limits()
 	limits.reclaim_distance = 40.0
 	limits.reclaim_grace = 0.0
@@ -408,5 +402,4 @@ func _reclaim_run(native: bool) -> Array:
 			left.append(i)
 
 	spawner.free()
-	GSNpcPrey.native = true
 	return left

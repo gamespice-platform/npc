@@ -1,30 +1,20 @@
 class_name GSNpcPrey
 extends RefCounted
 ## Whom a spawner's NPCs may hunt, from a game's rows or a node group to the spawner's candidate columns once a tick, and
-## the loops over them. In gs-sim's `GSSimPrey` when it is loaded; the script here is the rule it is held to.
+## the loops over them. The loops are gs-sim's `GSSimPrey`; without it rows go in as objects, groups and attacks find nobody.
 ## A pack that may run beside an older gs-npc reaches it as an [Object], without naming this class.
 
 const NATIVE_CLASS := &"GSSimPrey"
 const FACTION := &"player"
 const LOUDNESS := 12.0
 
-## Off, or without the library, the script loops answer the same.
-static var native: bool = true
-
-## Gatherings done by the library, by script, and as one object per candidate (rows of several factions).
+## Gatherings done by the library, and as one object per candidate (rows of several factions).
 var native_fed: int = 0
-var script_fed: int = 0
 var object_fed: int = 0
 
 var _spawner: GSNpcSpawner
 var _native: Object = null
 var _tried := false
-var _names: Array = []  # perf-lint: allow untyped_array the spawner compares it by identity and takes a plain Array
-## Whether [member _names] was made in this gathering, so it may still be added to.
-var _names_new := false
-var _positions := PackedVector3Array()
-var _loudness := PackedFloat64Array()
-var _faction := FACTION
 
 
 func _init(spawner: GSNpcSpawner) -> void:
@@ -42,9 +32,6 @@ func feed(list: Array) -> void:  # perf-lint: allow untyped_array a game's rows 
 		if nat.gather(plain, FACTION, LOUDNESS):
 			_take_native(nat)
 			return
-	elif _gather(list):
-		_take_script()
-		return
 
 	object_fed += 1
 	_spawner.set_candidates(as_objects(list))
@@ -56,19 +43,6 @@ func feed_group(tree: SceneTree, group: StringName) -> void:
 
 	if nat != null and nat.gather_group(tree, group, FACTION, LOUDNESS):
 		_take_native(nat)
-		return
-
-	_clear()
-	var n := 0
-
-	for node in tree.get_nodes_in_group(group):  # perf-lint: allow node_lookup once a tick, the group is the question
-		if node is Node3D:
-			_add(n, node.name, (node as Node3D).global_position, LOUDNESS)
-			n += 1
-
-	_end(n)
-	_faction = FACTION
-	_take_script()
 
 
 ## One [GSNpcSenses.Candidate] per row of [param list], for [method GSNpcSpawner.set_candidates].
@@ -92,29 +66,15 @@ func targets_within(from: Vector3, forward: Vector3, radius: float, height: floa
 	var positions := perception.packed.positions if by_rows else _places(list)
 	var nat := library()
 
-	if nat != null:
-		var hits: PackedInt32Array = nat.within(positions, from, forward, radius, height, cone)
-		var away: PackedFloat64Array = nat.distances()
-
-		for k in hits.size():
-			out.append(_hit(perception, list, hits[k], positions[hits[k]], away[k]))
-
+	if nat == null:
 		return out
 
-	var ahead := Vector3(forward.x, 0.0, forward.z).normalized()
+	var hits: PackedInt32Array = nat.within(positions, from, forward, radius, height, cone)
+	var away: PackedFloat64Array = nat.distances()
 
-	for i in positions.size():
-		var at := positions[i]
-		var d := Vector2(from.x - at.x, from.z - at.z).length()
+	for k in hits.size():
+		out.append(_hit(perception, list, hits[k], positions[hits[k]], away[k]))
 
-		if d > radius or absf(at.y - from.y) > height or not at.is_finite():
-			continue
-		if cone > -1.5 and d > 0.5 and ahead.dot(Vector3(at.x - from.x, 0.0, at.z - from.z).normalized()) < cone:
-			continue
-
-		out.append(_hit(perception, list, i, at, d))
-
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["d"] < b["d"])
 	return out
 
 
@@ -157,11 +117,8 @@ func replaced(owner: Object, base: Script, hooks: PackedStringArray) -> bool:
 	return GSNativeHooks.overridden(owner, base, hooks, "npc prey")
 
 
-## The `GSSimPrey` in use, or null: [member native] is off or the library lacks it.
+## The `GSSimPrey` in use, or null when the library lacks it.
 func library() -> Object:
-	if not native:
-		return null
-
 	if not _tried:
 		_tried = true
 
@@ -174,68 +131,6 @@ func library() -> Object:
 func _take_native(nat: Object) -> void:
 	native_fed += 1
 	_spawner.set_candidate_rows(nat.names(), nat.positions(), nat.loudness(), nat.faction())
-
-
-func _take_script() -> void:
-	script_fed += 1
-	_spawner.set_candidate_rows(_names, _positions, _loudness, _faction)
-
-
-## [param list] as columns; false when a row has another shape or the factions differ.
-func _gather(list: Array) -> bool:  # perf-lint: allow untyped_array as in feed
-	_clear()
-
-	for i in list.size():
-		if not (list[i] is Dictionary):
-			return false
-
-		var row: Dictionary = list[i]  # perf-lint: allow untyped_array a game's row mixes value types
-		var id: Variant = row.get("id")  # perf-lint: allow untyped_var a game's row may hold either string type
-		var at: Variant = row.get("position")  # perf-lint: allow untyped_var checked on the next line
-		var faction: Variant = row.get("faction", FACTION)  # perf-lint: allow untyped_var as id
-		var loudness: Variant = row.get("loudness", LOUDNESS)  # perf-lint: allow untyped_var a whole number is allowed
-
-		if not (id is String or id is StringName) or not (at is Vector3) or not (faction is String or faction is StringName) \
-				or not (loudness is float or loudness is int):
-			return false
-
-		var side: StringName = faction
-
-		if i > 0 and side != _faction:
-			return false
-
-		_faction = side
-		_add(i, id, at, loudness)
-
-	_end(list.size())
-	return true
-
-
-func _clear() -> void:
-	_faction = FACTION
-	_names_new = false
-	_positions = PackedVector3Array()
-	_loudness = PackedFloat64Array()
-
-
-## The names are written to a new Array from the first one that differs, never into the one the spawner holds.
-func _add(i: int, id: StringName, at: Vector3, loudness: float) -> void:
-	_positions.append(at)
-	_loudness.append(loudness)
-
-	if not _names_new:
-		if i < _names.size() and _names[i] == id:
-			return
-
-		_names = _names.slice(0, i)
-		_names_new = true
-
-	_names.append(id)
-
-
-func _end(n: int) -> void:
-	if _names.size() > n:
-		_names = _names.slice(0, n)
 
 
 ## Where each of [param list]'s candidates is; a missing one is infinitely far, so it is never reached nor nearest.

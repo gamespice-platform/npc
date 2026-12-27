@@ -1,13 +1,13 @@
 class_name GSNpcProximity
 extends RefCounted
 ## The spawner's "who is near" questions: live NPCs near a point, and how many near each of many points. [method count_near_each]
-## reads positions once and counts natively with gs-sim's `GSSimCrowdGrid.count_within`: the same counts as [method npcs_near]
-## per point, to the bit (f32 squared distance widened against the f64 squared radius, as Godot compares).
+## reads positions once and counts in gs-sim's `GSSimCrowdGrid.count_within`: the same counts as [method npcs_near]
+## per point, to the bit (f32 squared distance widened against the f64 squared radius, as Godot compares). Without the
+## library every count is 0.
 
 const NATIVE := &"GSSimCrowdGrid"
 
-## Count in gs-sim when its library has the counter. Off, or without the library (the web build), the script loop
-## counts the same. The cvar npc_native_count sets it; read on each count.
+## Kept only for gs-game's npc_native_count cvar, which still binds it; nothing reads it.
 static var native: bool = true
 
 var _spawner: GSNpcSpawner
@@ -16,7 +16,7 @@ var _spawner: GSNpcSpawner
 var _at := PackedVector3Array()
 var _counts := PackedInt32Array()
 
-## GameSpice Sim's counter (a `GSSimCrowdGrid`), made the first time a count may use it; null: the script counts.
+## GameSpice Sim's counter (a `GSSimCrowdGrid`), made by the first count; null: no library.
 var _counter: Variant = null
 var _counter_tried := false
 
@@ -59,38 +59,14 @@ func count_near_each(points: PackedVector3Array, radius: float) -> PackedInt32Ar
 	if counter != null:
 		_counts = counter.count_within(points, _at, radius)
 	else:
-		_counts = count_within(points, _at, radius, _counts)
+		_counts.resize(points.size())
+		_counts.fill(0)
 
 	return _counts
 
 
-## The script count: for each of [param points], how many of [param at] are within [param radius] in 3D, written to
-## [param out] (resized) and returned. The reference the native counter is checked against.
-static func count_within(points: PackedVector3Array, at: PackedVector3Array, radius: float, out: PackedInt32Array) -> PackedInt32Array:
-	var radius_sq := radius * radius
-	var n := at.size()
-
-	if out.size() != points.size():
-		out.resize(points.size())
-
-	for i in points.size():
-		var point := points[i]
-		var count := 0
-
-		for j in n:
-			if at[j].distance_squared_to(point) <= radius_sq:
-				count += 1
-
-		out[i] = count
-
-	return out
-
-
-## The native counter when [member native] is on and the library has one, else null.
+## The native counter, or null when the library lacks it.
 func native_counter() -> Variant:
-	if not native:
-		return null
-
 	if not _counter_tried:
 		_counter_tried = true
 

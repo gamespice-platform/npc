@@ -232,7 +232,7 @@ func _test_drive() -> void:
 
 
 ## The threat count a director asks for: count_near_each gives npcs_near(point, radius).size() for every point, and the
-## native count gives the script's to the bit on seeded points, edges included; native exactly when the library has it.
+## native exactly when the library has it (without it the counts are zeros).
 func _test_count_near() -> void:
 	_section("count near each")
 
@@ -243,7 +243,6 @@ func _test_count_near() -> void:
 	var spawner := _spawner(open)
 	spawner.spawn_group(&"walker", Vector3.ZERO, 12, 6.0)
 	spawner.spawn_group(&"walker", Vector3(20, 0, 0), 6, 3.0)
-	var native_before := GSNpcProximity.native
 	var has_native := ClassDB.class_exists(&"GSSimCrowdGrid") and ClassDB.class_has_method(&"GSSimCrowdGrid", &"count_within")
 	_check((spawner._proximity.native_counter() != null) == has_native, "the count is native exactly when the library has it",
 		"native %s" % (spawner._proximity.native_counter() != null))
@@ -252,47 +251,16 @@ func _test_count_near() -> void:
 	var differ := 0
 	var seen := 0
 
-	for native: bool in [true, false]:
-		GSNpcProximity.native = native
+	for radius: float in [0.0, 4.0, 9.5, 30.0]:
+		var counts := spawner.count_near_each(points, radius)
+		for k in points.size():
+			var want := spawner.npcs_near(points[k], radius).size() if has_native else 0
+			seen += want
+			differ += 0 if k < counts.size() and counts[k] == want else 1
 
-		for radius: float in [0.0, 4.0, 9.5, 30.0]:
-			var counts := spawner.count_near_each(points, radius)
-			for i in points.size():
-				var want := spawner.npcs_near(points[i], radius).size()
-				seen += want
-				differ += 0 if i < counts.size() and counts[i] == want else 1
-
-	GSNpcProximity.native = native_before
-	_check(differ == 0 and seen > 0, "count_near_each gives npcs_near's size for every point, native and script",
-		"%d of 32 differ, %d seen" % [differ, seen])
+	_check(differ == 0 and (seen > 0 or not has_native), "count_near_each gives npcs_near's size for every point",
+		"%d of 16 differ, %d seen" % [differ, seen])
 	spawner.queue_free()
-
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4111
-	var at := PackedVector3Array()
-	var probes := PackedVector3Array()
-	for i in 400:
-		at.append(Vector3(rng.randf_range(-30.0, 30.0), rng.randf_range(-2.0, 2.0), rng.randf_range(-30.0, 30.0)))
-	for i in 64:
-		probes.append(Vector3(rng.randf_range(-30.0, 30.0), rng.randf_range(-2.0, 2.0), rng.randf_range(-30.0, 30.0)))
-	# On the edge: one probe exactly a radius from a point, where f32 against f64 rounding would show.
-	probes.append(at[0] + Vector3(7.25, 0, 0))
-
-	var script_counts := GSNpcProximity.count_within(probes, at, 7.25, PackedInt32Array())
-	var total := 0
-	for c in script_counts:
-		total += c
-
-	if not has_native:
-		_check(total > 0 and script_counts[probes.size() - 1] >= 1, "without the library the script counts (no native to compare)",
-			"%d counted" % total)
-		_done()
-		return
-
-	var counter: Variant = ClassDB.instantiate(&"GSSimCrowdGrid")
-	var native_counts: PackedInt32Array = counter.count_within(probes, at, 7.25)
-	_check(native_counts == script_counts and total > 0, "the native count gives the script's on 65 seeded points, edge included",
-		"%d counted, sizes %d/%d" % [total, native_counts.size(), script_counts.size()])
 	_done()
 
 
@@ -354,12 +322,12 @@ func _split_run(workers: int) -> Array:
 const PACE_TICKS := 1500
 
 ## Think pacing: brains that think every few ticks and stagger, possess, free, remove and spawn each other mid-tick
-## give the same log of thoughts (who, when, with how many seconds) with pacing off, counted by the script pacer,
-## counted natively (checked against the script call for call), and toggled on and off every 97 ticks.
+## give the same log of thoughts (who, when, with how many seconds) with pacing off, paced, and toggled on and off
+## every 97 ticks. Without gs-sim pacing does nothing and the log is the same trivially.
 func _test_pacing() -> void:
 	_section("think pacing")
 
-	var off := _pace_run(false, false, 0)
+	var off := _pace_run(false, 0)
 	var thoughts := 0
 	var kinds := {}
 	for e in off:
@@ -369,26 +337,13 @@ func _test_pacing() -> void:
 	_check(thoughts > 1000 and kinds.size() >= 6, "the run thinks and does every kind of event",
 		"%d thoughts, %s" % [thoughts, kinds.keys()])
 
-	var script := _pace_run(true, false, 0)
-	_check(script == off, "script pacing: the same log as each brain counting", _pace_diff(script, off))
+	var flags := [false]
+	var paced := _pace_run(true, 0, flags)
+	_check(paced == off, "pacing: the same log as each brain counting", _pace_diff(paced, off))
+	_check(flags[0] == ClassDB.class_exists(&"GSSimThinkPacer"), "and it paces exactly when the library is there")
 
-	var toggled := _pace_run(true, false, 97)
+	var toggled := _pace_run(true, 97)
 	_check(toggled == off, "pacing toggled every 97 ticks: the same log", _pace_diff(toggled, off))
-
-	# Five checks either way (CHECKS): with GameSpice Sim the native pacer, without it the fallback when native is asked for.
-	if ClassDB.class_exists(&"GSSimThinkPacer"):
-		var checks := [0, 0]
-		var native := _pace_run(true, true, 0, checks)
-		var native_toggled := _pace_run(true, true, 97)
-		_check(native == off and native_toggled == off, "native pacing (and toggled every 97 ticks): the same log",
-			"%s / %s" % [_pace_diff(native, off), _pace_diff(native_toggled, off)])
-		_check(checks[0] > 1000 and checks[1] == 0, "and verify matched the script pacer call for call",
-			"%d checked, %d differ" % checks)
-	else:
-		var flags := [false]
-		var fallback := _pace_run(true, true, 0, [], flags)
-		_check(fallback == off, "native asked for without gs-sim: script pacing, the same log", _pace_diff(fallback, off))
-		_check(not flags[0], "and the spawner says it is not native")
 
 	_done()
 
@@ -400,7 +355,7 @@ func _pace_diff(a: Array, b: Array) -> String:
 	return "%d vs %d entries" % [a.size(), b.size()]
 
 
-func _pace_run(pacing: bool, native: bool, toggle_every: int, checks: Array = [], native_seen: Array = []) -> Array:
+func _pace_run(pacing: bool, toggle_every: int, native_seen: Array = []) -> Array:
 	var limits := _limits()
 	limits.world_budget = 0
 	limits.per_kind_cap = 0
@@ -412,8 +367,6 @@ func _pace_run(pacing: bool, native: bool, toggle_every: int, checks: Array = []
 	def.require_line_of_sight = false
 	spawner.catalogue.add(def)
 	spawner.pacing = pacing
-	spawner.pacing_native = native
-	spawner.pacing_verify = native and checks.size() == 2
 	spawner.set_meta(&"pace_log", [])
 
 	for i in 30:
@@ -426,10 +379,6 @@ func _pace_run(pacing: bool, native: bool, toggle_every: int, checks: Array = []
 
 	if native_seen.size() == 1:
 		native_seen[0] = spawner.pacing_is_native()
-
-	if checks.size() == 2:
-		checks[0] = spawner.pacing_checked
-		checks[1] = spawner.pacing_mismatches
 
 	var out: Array = spawner.get_meta(&"pace_log", [])
 	spawner.queue_free()

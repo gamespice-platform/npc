@@ -30,10 +30,6 @@ addons/gs_npc/runtime/gs_npc_limbs.gd::points_of::untyped_array	2
 addons/gs_npc/runtime/gs_npc_limbs.gd::rest_points::untyped_array	1
 addons/gs_npc/runtime/gs_npc_limbs.gd::setup::untyped_array	1
 addons/gs_npc/runtime/gs_npc_limbs.gd::store_rest_points::untyped_array	1
-addons/gs_npc/runtime/gs_npc_pacer.gd::<members>::untyped_array	1
-addons/gs_npc/runtime/gs_npc_pacer.gd::_commit::untyped_array	1
-addons/gs_npc/runtime/gs_npc_pacer.gd::_thought_map::untyped_array	1
-addons/gs_npc/runtime/gs_npc_pacing.gd::_c::untyped_array	1
 addons/gs_npc/runtime/gs_npc_pacing.gd::_call::untyped_array	1
 addons/gs_npc/runtime/gs_npc_pacing.gd::_toggle::untyped_array	1
 addons/gs_npc/runtime/gs_npc_pacing.gd::think::untyped_array	1
