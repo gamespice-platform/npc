@@ -2,11 +2,17 @@ class_name GSNpcPerception
 extends RefCounted
 ## The spawner's perception pass (ranking candidates, committing targets) and the reclaim sweep.
 
+const TURNS_CLASS := &"GSSimNpcTurns"
+## What the script loop walks when the library has named the due NPCs.
+const NOBODY: Dictionary = {}
+
 var s: GSNpcSpawner
 var packed := GSNpcSenses.Packed.new()
 ## The NPCs due to sense this tick; filled and emptied by [method perceive].
 var _due: Array[GSNpcInstance] = []
 var _batch := GSNpcSensesBatch.new()
+## gs-sim's `GSSimNpcTurns`, which finds the due NPCs in one call; null without it.
+var _turns: Object = ClassDB.instantiate(TURNS_CLASS) if ClassDB.class_exists(TURNS_CLASS) else null
 
 ## Whether the candidates came as rows ([method take_rows]): [member packed] then holds them, not the spawner's list.
 var rows := false
@@ -62,9 +68,9 @@ func perceive() -> void:
 	var period := maxi(s.limits.sense_period_ticks, 1)
 	var quiet_period := period * maxi(s.limits.sense_quiet_mult, 1)
 	var slot := 0
-	_due.clear()
+	_due.assign(_due if _turns == null else _turns.due(s._npcs, s._ticks, period, quiet_period))
 
-	for id in s._npcs:
+	for id in s._npcs if _turns == null else NOBODY:
 		var npc: GSNpcInstance = s._npcs[id]
 
 		if not npc.is_alive():

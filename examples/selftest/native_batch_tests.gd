@@ -20,6 +20,7 @@ func _test_native_passes() -> void:
 	_test_update_targets()
 	_test_steering()
 	_test_steering_flat()
+	_test_turns()
 	_test_prey()
 	_test_reclaim_native()
 
@@ -257,6 +258,42 @@ func _flat_run(enabled: bool, native: bool) -> Array:
 	var out := [states, spawner.steering.native_steered, spawner.steering.script_steered]
 	spawner.free()
 	return out
+
+
+## Who looks each tick, from the library and from the script's loop: the living, one tick in the period, the quiet less.
+func _test_turns() -> void:
+	_section("perception: whose turn it is")
+	var spawner := _spawner()
+	spawner.limits.sense_period_ticks = 3
+	spawner.limits.sense_quiet_mult = 2
+	var perception := GSNpcPerception.new(spawner)
+	var native: Object = perception._turns
+	var looks := 0
+	var differ := 0
+
+	for i in 12:
+		var npc := spawner.spawn(&"walker", Vector3(i * 10.0, 50.0, 0))
+		npc.sense_quiet = i % 3 != 0
+		npc.target_id = &"runner" if i % 4 == 0 else &""
+		npc.alive = i != 5
+
+	for t in 12 if native != null else 0:
+		var want: Array = []
+		var slot := 0
+
+		for npc: GSNpcInstance in spawner._npcs.values():
+			if npc.is_alive():
+				slot += 1
+				if (slot + t) % (6 if npc.sense_quiet and not npc.has_target() else 3) == 0:
+					want.append(npc)
+
+		looks += want.size()
+		differ += 0 if native.due(spawner._npcs, t, 3, 6) == want else 1
+
+	_check(_waived(GSNpcPerception.TURNS_CLASS) or (looks > 0 and differ == 0), "the library names the same NPCs",
+		"%d looks, %d ticks differ" % [looks, differ])
+	spawner.free()
+	_done()
 
 
 func _test_prey() -> void:
