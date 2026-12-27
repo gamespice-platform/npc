@@ -21,25 +21,6 @@ static func of(astar: AStar3D, count: int) -> PackedInt32Array:
 
 		if sim.has_method(&"pieces") and sim.point_count() == count:
 			var found: PackedInt32Array = sim.pieces()
-			var tr := PackedInt32Array() #TEMPPARITY
-			tr.resize(count) #TEMPPARITY
-			for i in count: tr[i] = i if astar.has_point(i) and not astar.is_point_disabled(i) else -1 #TEMPPARITY
-			for i in count: #TEMPPARITY
-				if tr[i] < 0: continue #TEMPPARITY
-				for next in astar.get_point_connections(i): #TEMPPARITY
-					if next >= count or tr[next] < 0: continue #TEMPPARITY
-					var a := i #TEMPPARITY
-					while tr[a] != a: #TEMPPARITY
-						tr[a] = tr[tr[a]] #TEMPPARITY
-						a = tr[a] #TEMPPARITY
-					var b := int(next) #TEMPPARITY
-					while tr[b] != b: #TEMPPARITY
-						tr[b] = tr[tr[b]] #TEMPPARITY
-						b = tr[b] #TEMPPARITY
-					if a != b: tr[maxi(a, b)] = mini(a, b) #TEMPPARITY
-			for i in count: #TEMPPARITY
-				if tr[i] >= 0: tr[i] = tr[tr[i]] #TEMPPARITY
-			print("NAVPARITY pieces n=%d same=%s" % [count, tr == found]) #TEMPPARITY
 			astar.set_meta(&"gs_pieces", found)
 			return found
 

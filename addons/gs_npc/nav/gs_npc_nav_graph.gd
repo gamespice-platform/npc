@@ -133,10 +133,6 @@ func rebuild(p_data: GSNpcNavData) -> GSResult:
 	if GSNpcNavBuilder.native_nav and ClassDB.class_exists(&"GSSimNavBuild") and ClassDB.class_has_method(&"GSSimNavBuild", &"adjacency"):
 		var sim: Object = ClassDB.instantiate(&"GSSimNavBuild")
 		_adjacency = sim.adjacency(data.points.size(), data.edges)
-		var tn := _adjacency #TEMPPARITY
-		_adjacency = {} #TEMPPARITY
-		_script_adjacency() #TEMPPARITY
-		print("NAVPARITY adjacency n=%d same=%s" % [tn.size(), tn == _adjacency]) #TEMPPARITY
 	else:
 		_script_adjacency()
 
