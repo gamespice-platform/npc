@@ -46,18 +46,18 @@ func _test_spawning() -> void:
 	var def := GSNpcDef.make(&"seer", BODY)
 	def.sight_range = 100.0
 	def.sight_half_angle_deg = 180.0
-	var npc := _loose_npc(def)
+	var seer := _loose_npc(def)
 	var list: Array = []
 
 	for i in 40:
 		list.append(_candidate(StringName("c%d" % i), Vector3(float(i) + 10.0, 0, 0)))
 
-	var _none := senses.update_target(npc, list, 0.0, 0)
+	var _none := senses.update_target(seer, list, 0.0, 0)
 	_check(senses.sight_checks == 40, "candidate cap 0 ranks all 40", str(senses.sight_checks))
 	senses.sight_checks = 0
-	_none = senses.update_target(npc, list, 0.0, 4)
+	_none = senses.update_target(seer, list, 0.0, 4)
 	_check(senses.sight_checks == 4, "and cap 4 looks at four", str(senses.sight_checks))
-	npc.node.free()
+	seer.node.free()
 	_done()
 
 

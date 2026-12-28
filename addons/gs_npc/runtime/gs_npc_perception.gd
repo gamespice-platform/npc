@@ -115,7 +115,7 @@ func reclaim() -> void:
 	var limit_sq := s.limits.reclaim_distance * s.limits.reclaim_distance
 
 	# One removal at a time: a listener of a removal may change the rest.
-	var i := prey.first_far(ids, 0, limit_sq)
+	var i: int = prey.first_far(ids, 0, limit_sq)
 
 	while i < ids.size():
 		var npc: GSNpcInstance = s._npcs[ids[i]]
