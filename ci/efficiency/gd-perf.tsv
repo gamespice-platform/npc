@@ -36,13 +36,7 @@ addons/gs_npc/runtime/gs_npc_pacing.gd::think::untyped_array	1
 addons/gs_npc/runtime/gs_npc_pathing.gd::<members>::untyped_array	2
 addons/gs_npc/runtime/gs_npc_perception.gd::reclaim::untyped_array	1
 addons/gs_npc/runtime/gs_npc_senses.gd::<members>::untyped_array	3
-addons/gs_npc/runtime/gs_npc_senses.gd::_decide_held::untyped_array	1
-addons/gs_npc/runtime/gs_npc_senses.gd::decide::untyped_array	1
 addons/gs_npc/runtime/gs_npc_senses.gd::describe::untyped_array	1
-addons/gs_npc/runtime/gs_npc_senses.gd::fill::untyped_array	1
-addons/gs_npc/runtime/gs_npc_senses.gd::rank_many::untyped_array	2
-addons/gs_npc/runtime/gs_npc_senses.gd::sight_blocked::untyped_array	1
-addons/gs_npc/runtime/gs_npc_senses.gd::update_target::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::<members>::untyped_array	7
 addons/gs_npc/runtime/gs_npc_spawner.gd::_decide_and_apply::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::candidate_positions::untyped_array	1

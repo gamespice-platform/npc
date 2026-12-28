@@ -99,13 +99,8 @@ var _held: Dictionary = {}
 ## on a target at different ranges would be a game design decision, and it belongs in the definition.
 var senses: GSNpcSenses = null
 
-## Worker threads ranking candidates for a perception pass ([method GSNpcSenses.rank], over
-## packed data); rays and commitment stay on this thread. 0 inline, -1 automatic. A host copies
-## its own setting here (GameSpice Server's [code]sv_threads_npc[/code]); off on a machine without threads.
+## Kept for the games that still set it: gs-sim ranks the candidates of a whole pass in one call, on this thread.
 var sense_workers: int = 0
-
-## NPCs ranked per worker task: fewer, larger tasks keep the fork cheap.
-const SENSE_CHUNK := 16
 
 ## How far a goal may move before a path is recomputed, in metres.
 var repath_drift: float = 2.5
@@ -154,7 +149,7 @@ var _perception: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_perceptio
 var _spawning: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_spawning.gd").new(self)
 var _proximity: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_proximity.gd").new(self)
 
-## The tick's steers in one batch (a [GSNpcSteering]), off until `steering.enabled`.
+## The tick's steers in one batch (a [GSNpcSteering]); `steering.enabled = false` moves each as its brain steers.
 var steering: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_steering.gd").new()
 
 ## Instance id -> GSNpcInstance.

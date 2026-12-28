@@ -151,52 +151,6 @@ func _test_senses_pruning() -> void:
 	_done()
 
 
-## Ranking on worker threads commits every NPC exactly as the inline pass does.
-func _test_senses_workers() -> void:
-	_section("senses on workers")
-
-	var limits := _limits()
-	limits.sense_period_ticks = 1
-	limits.sense_candidate_cap = 4
-	limits.per_kind_cap = 100
-	limits.burst_cap = 100
-	var spawner := _spawner(limits)
-	spawner.senses.native_enabled = false  # The native pass takes the place of the workers.
-	var npcs: Array = []
-
-	for i in 40:
-		npcs.append(spawner.spawn(&"critter", Vector3(float(i % 8) * 3.0, 0, float(i / 8) * 3.0)))
-
-	var list: Array = []
-
-	for i in 60:
-		list.append(_candidate(StringName("c%d" % i),
-			Vector3(float(i % 10) * 2.5 - 2.0, 0, float(i / 10) * 2.5 - 2.0)))
-
-	spawner.set_candidates(list)
-	spawner.tick(1.0 / 60.0)
-	var inline := PackedStringArray()
-
-	for npc in npcs:
-		inline.append(String(npc.target_id))
-		npc.target_id = &""
-
-	spawner.sense_workers = 2
-	spawner.tick(1.0 / 60.0)
-	var threaded := PackedStringArray()
-
-	for npc in npcs:
-		threaded.append(String(npc.target_id))
-
-	_check(inline.count("") < 5, "nearly every NPC commits (the rest face away)", ",".join(inline))
-	_check(inline == threaded, "and ranking on workers commits each to the same target",
-		"%s against %s" % [",".join(inline), ",".join(threaded)])
-	_check(GSParallel.resolve_workers(2) == 0 or int(GSParallel.describe()["labels"].get("npc.senses", {}).get("pooled", 0)) > 0,
-		"the pass ran on the pool", str(GSParallel.describe()["labels"]))
-	spawner.queue_free()
-	_done()
-
-
 ## An NPC that found nobody senses less often, and notices a newcomer within the longer period.
 func _test_senses_quiet() -> void:
 	_section("senses: the quiet period")
@@ -263,7 +217,7 @@ func _test_senses_quiet() -> void:
 	_done()
 
 
-## gs-sim's native pass (on by default) answers every NPC as the script pass does, over ticks with candidates that
+## gs-sim's pass answers every NPC, over ticks with candidates that
 ## move in and out of reach, a candidate cap and a sight blocker. Only CI, which has no gs-sim, may waive it.
 func _test_senses_native() -> void:
 	_section("senses: the native pass")
@@ -275,7 +229,6 @@ func _test_senses_native() -> void:
 	limits.burst_cap = 100
 	var spawner := _spawner(limits)
 	spawner.catalogue.get_npc(&"critter").require_line_of_sight = true
-	spawner.senses.native_verify = true
 	spawner.senses.commitment_grace = 0.05
 	spawner.senses.add_sight_blocker(Vector3(6.0, 1.0, 3.0), 2.0)
 	var npcs: Array = []
@@ -302,11 +255,10 @@ func _test_senses_native() -> void:
 
 	var installed := ClassDB.class_exists(GSNpcSenses.NATIVE_CLASS)
 	var waived := not installed and OS.has_environment("CI")
-	_check(installed or waived, "gs-sim's GSSimSenses is loaded")
-	_check(waived or (spawner.senses.native_decided > 0 and spawner.senses.native_mismatches == 0),
-		"the native pass answers every NPC as the script does",
-		"%d decided, %d mismatched" % [spawner.senses.native_decided, spawner.senses.native_mismatches])
-	_check(committed > 100, "and the run had targets to agree about (%d commitments)" % committed)
+	_check(installed or waived, "gs-sim's GSSimNpcSenses is loaded")
+	_check(waived or spawner.senses.native_decided == 1200, "every NPC is decided on every tick",
+		"%d decided" % spawner.senses.native_decided)
+	_check(committed > 100, "and the run had targets (%d commitments)" % committed)
 	spawner.queue_free()
 	_done()
 

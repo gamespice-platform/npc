@@ -32,6 +32,9 @@ var _dir_pace_changed := false
 var _dir_candidates := false
 var _dir_paths := false
 
+## What a brain overrides to turn its body itself.
+const FACE_HOOK: PackedStringArray = ["face"]
+
 ## The director's [GSNpcSteering], untyped because it names this class, and this brain's place in its queue (-1: none).
 var _steering: RefCounted = null
 var _steer_slot := -1
@@ -232,7 +235,7 @@ func steer_along_path(to: Vector3, speed: float, delta: float) -> void:
 
 ## Drives the body's horizontal velocity toward [param to] at [param speed].
 ## Works on a [CharacterBody3D], a [RigidBody3D] or a plain [Node3D]: the body is the definition's scene.
-## With the director's [member GSNpcSteering.enabled] the body moves after every brain has thought.
+## The body moves after every brain has thought, unless the director's [member GSNpcSteering.enabled] is off.
 func steer_toward(to: Vector3, speed: float, delta: float) -> void:
 	if npc == null or not npc.is_alive():
 		return
@@ -249,61 +252,18 @@ func _settle_steer() -> void:
 		_steering.settle(self)
 
 
-## The step itself, which gs-sim's `GSSimNpcSteer` repeats for a queue of bodies.
+## The step itself, now: gs-sim moves the body and turns it. A brain with its own [method face] is asked for the turn.
 func _steer_body(to: Vector3, speed: float, delta: float) -> void:
-	var direction := to - npc.position()
-	direction.y = 0.0
+	var nat := GSNpcSteering.library()
 
-	if direction.length() < 0.001:
+	if nat == null:
 		return
 
-	direction = direction.normalized()
+	var turns := not GSNativeHooks.overridden(self, GSNpcBrain, FACE_HOOK, "npc steering")
+	var way: Vector3 = nat.steer_body(npc.node, to, speed, delta, turns)  # perf-lint: allow dynamic_call gs-sim is reached by name
 
-	# A 2D body. The plane is XZ — see [member GSNpcInstance.node] — so a direction's
-	# `z` is the 2D `y`, and nothing else about this function applies: there is no
-	# gravity to add, no floor to be on, and no basis to rotate.
-	if npc.node is Node2D:
-		var flat := GSNpcInstance.from_plane(direction)
-		var body_2d := npc.node as Node2D
-
-		if body_2d is RigidBody2D:
-			(body_2d as RigidBody2D).linear_velocity = flat * speed
-		elif body_2d is CharacterBody2D:
-			var character_2d := body_2d as CharacterBody2D
-			character_2d.velocity = flat * speed
-			character_2d.move_and_slide()
-		else:
-			body_2d.global_position += flat * speed * delta
-
-		body_2d.global_rotation = flat.angle()
-		return
-
-	var body := npc.node as Node3D
-
-	if body is CharacterBody3D:
-		var character := body as CharacterBody3D
-		var wanted := direction * speed
-		character.velocity.x = wanted.x
-		character.velocity.z = wanted.z
-		# Gravity is applied here rather than left to the game, because a
-		# CharacterBody3D does not have any and an NPC walking off a ledge would
-		# otherwise carry on horizontally through the air for ever.
-		if not character.is_on_floor():
-			character.velocity.y -= 9.8 * delta
-		else:
-			character.velocity.y = 0.0
-		character.move_and_slide()
-	elif body is RigidBody3D:
-		var rigid := body as RigidBody3D
-		var current := rigid.linear_velocity
-		var wanted_rigid := direction * speed
-				# Only the horizontal is written: overwriting `y` on a rigid body cancels gravity and every
-				# impulse, so an NPC could not be knocked about.
-		rigid.linear_velocity = Vector3(wanted_rigid.x, current.y, wanted_rigid.z)
-	else:
-		body.global_position += direction * speed * delta
-
-	face(direction)
+	if way != Vector3.ZERO:
+		face(way)
 
 
 ## Points the body along [param direction], horizontally.
@@ -313,26 +273,10 @@ func face(direction: Vector3) -> void:
 
 	_settle_steer()
 
-	var flat := Vector3(direction.x, 0.0, direction.z)
+	var nat := GSNpcSteering.library()
 
-	if flat.length() < 0.001:
-		return
-
-	if npc.node is Node2D:
-		(npc.node as Node2D).global_rotation = GSNpcInstance.from_plane(flat).angle()
-		return
-
-	var body := npc.node as Node3D
-		# `look_at` errors on a target equal to the node's position, so the flat length check keeps that off the log
-		# (and a body fallen out of the map). Look at `position + direction`: -Z is what [method GSNpcInstance.facing]
-		# reads, and `- direction` pointed the sight cone behind a chasing monster.
-	var origin := body.global_position
-	var target := origin + flat.normalized()
-
-	if not origin.is_finite() or target.is_equal_approx(origin):
-		return
-
-	body.look_at(target, Vector3.UP)
+	if nat != null:
+		nat.face_body(npc.node, direction)  # perf-lint: allow dynamic_call gs-sim is reached by name
 
 
 ## Stops the body dead, horizontally.
@@ -342,19 +286,10 @@ func halt() -> void:
 
 	_settle_steer()
 
-	var body := npc.node
+	var nat := GSNpcSteering.library()
 
-	if body is RigidBody2D:
-		(body as RigidBody2D).linear_velocity = Vector2.ZERO
-	elif body is CharacterBody2D:
-		(body as CharacterBody2D).velocity = Vector2.ZERO
-	elif body is CharacterBody3D:
-		var character := body as CharacterBody3D
-		character.velocity.x = 0.0
-		character.velocity.z = 0.0
-	elif body is RigidBody3D:
-		var rigid := body as RigidBody3D
-		rigid.linear_velocity = Vector3(0.0, rigid.linear_velocity.y, 0.0)
+	if nat != null:
+		nat.halt_body(npc.node)  # perf-lint: allow dynamic_call gs-sim is reached by name
 
 
 func describe() -> Dictionary:

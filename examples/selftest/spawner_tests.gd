@@ -40,21 +40,24 @@ func _test_spawning() -> void:
 	wide.queue_free()
 
 	# sense_candidate_cap 0 ranks every candidate in reach.
-	var spots := PackedVector3Array()
+	# A blocker round the eyes, so every candidate ranked is looked at.
+	var senses := GSNpcSenses.new()
+	senses.add_sight_blocker(Vector3.ZERO, 3.0)
+	var def := GSNpcDef.make(&"seer", BODY)
+	def.sight_range = 100.0
+	def.sight_half_angle_deg = 180.0
+	var npc := _loose_npc(def)
+	var list: Array = []
+
 	for i in 40:
-		spots.append(Vector3(float(i) + 1.0, 0, 0))
-	var loud := PackedFloat64Array()
-	loud.resize(40)
-	var sides := PackedInt32Array()
-	sides.resize(40)
-	sides.fill(1)
-	var ranked: Array = GSNpcSenses.rank_many(0, 1, PackedVector3Array([Vector3.ZERO]), PackedFloat64Array([100.0]),
-		PackedFloat64Array([0.0]), PackedInt32Array([0]), spots, loud, sides, 0)
-	_check((ranked[0] as PackedInt32Array).size() == 40, "candidate cap 0 ranks all 40", str((ranked[0] as PackedInt32Array).size()))
-	ranked = GSNpcSenses.rank_many(0, 1, PackedVector3Array([Vector3.ZERO]), PackedFloat64Array([100.0]),
-		PackedFloat64Array([0.0]), PackedInt32Array([0]), spots, loud, sides, 4)
-	_check((ranked[0] as PackedInt32Array).size() == 4 and (ranked[0] as PackedInt32Array)[0] == 0,
-		"and cap 4 keeps the nearest four")
+		list.append(_candidate(StringName("c%d" % i), Vector3(float(i) + 10.0, 0, 0)))
+
+	var _none := senses.update_target(npc, list, 0.0, 0)
+	_check(senses.sight_checks == 40, "candidate cap 0 ranks all 40", str(senses.sight_checks))
+	senses.sight_checks = 0
+	_none = senses.update_target(npc, list, 0.0, 4)
+	_check(senses.sight_checks == 4, "and cap 4 looks at four", str(senses.sight_checks))
+	npc.node.free()
 	_done()
 
 

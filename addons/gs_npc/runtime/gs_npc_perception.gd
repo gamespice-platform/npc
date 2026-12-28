@@ -7,7 +7,6 @@ var s: GSNpcSpawner
 var packed := GSNpcSenses.Packed.new()
 ## The NPCs due to sense this tick; filled and emptied by [method perceive].
 var _due: Array[GSNpcInstance] = []
-var _batch := GSNpcSensesBatch.new()
 ## gs-sim's `GSSimNpcTurns`, which finds the due NPCs in one call; null without it, and nobody senses.
 var _turns: Object = ClassDB.instantiate(TURNS_CLASS) if ClassDB.class_exists(TURNS_CLASS) else null
 
@@ -78,67 +77,29 @@ func perceive() -> void:
 	_due.clear()
 
 
-## Senses for the due NPCs: GameSpice Sim's pass, or for a [GSNpcSenses] subclass its own decisions.
+## Senses for the due NPCs: one gs-sim call, or for a [GSNpcSenses] subclass with an `update_target` its own.
 func _perceive_due(due: Array[GSNpcInstance]) -> void:
-	if not rows:
-		packed.fill(s._candidates)
-
-	var nat: Object = s.senses.native()
-
-	if nat != null:
-		_perceive_native(nat, due)
-		return
-
-	var n := due.size()
-	var here := PackedVector3Array()
-	var sight := PackedFloat64Array()
-	var hearing := PackedFloat64Array()
-	var own := PackedInt32Array()
-	here.resize(n)
-	sight.resize(n)
-	hearing.resize(n)
-	own.resize(n)
-
-	for i in n:
-		var npc := due[i]
-		here[i] = npc.position()
-		sight[i] = GSNpcSenses.reach_of(npc)
-		hearing[i] = npc.def.hearing_range
-		own[i] = packed.faction_of(npc.def.faction)
-
+	var senses := s.senses
 	var cap := s.limits.sense_candidate_cap
-	var positions := packed.positions
-	var loudness := packed.loudness
-	var factions := packed.factions
-	var chunks := ceili(float(n) / GSNpcSpawner.SENSE_CHUNK)
-	var task := func(c: int) -> Array:
-		return GSNpcSenses.rank_many(c * GSNpcSpawner.SENSE_CHUNK, mini(n, (c + 1) * GSNpcSpawner.SENSE_CHUNK),
-			here, sight, hearing, own, positions, loudness, factions, cap)
-	var ranked := GSParallel.run(task, chunks, &"npc.senses", s.sense_workers)
-	var list := candidates()
 
-	for c in chunks:
-		var orders := ranked[c] as Array
+	if senses.asks_per_npc():
+		var asked := candidates()
 
-		for k in orders.size():
-			var npc := due[c * GSNpcSpawner.SENSE_CHUNK + k]
+		for npc in due:
 			var before := npc.target_id
-			npc.sense_quiet = orders[k].is_empty()
-			var after := s.senses.decide(npc, list, orders[k],
-				packed.index_of(npc.target_id), s._now)
+			var after := senses.update_target(npc, asked, s._now, cap)
+			npc.sense_quiet = after == &"" and before == &""
 
 			if after != before:
 				s.target_changed.emit(npc, after)  # perf-lint: allow emit_in_loop one per NPC whose target changed; listeners act on each
+		return
 
-## The pass in GameSpice Sim: the same answers as the script loop above, applied in the same order.
-func _perceive_native(nat: Object, due: Array[GSNpcInstance]) -> void:
-	# Rows are made into objects only for the script pass beside a verified one.
-	var list: Array = s._candidates  # perf-lint: allow untyped_array the spawner's list is a plain Array
+	if not rows:
+		packed.fill(s._candidates)
 
-	if s.senses.native_verify:
-		list = candidates()
-
-	_batch.perceive(s.senses, nat, due, packed, list, s._now, s.limits.sense_candidate_cap, s)
+	# Rows are made into objects only for a subclass that looks at them.
+	var list: Array = candidates() if senses.sees_per_npc() else s._candidates  # perf-lint: allow untyped_array the spawner's list is a plain Array
+	senses.sense(due, packed, list, s._now, cap, s)
 
 func reclaim() -> void:
 	if s.limits == null or s.limits.reclaim_distance <= 0.0:

@@ -1,6 +1,6 @@
 extends "res://examples/selftest/path_worker_tests.gd"
 
-## The batched native passes against the script they stand in for: [method GSNpcSenses.update_targets] and
+## The batched native passes against the same work one NPC at a time: [method GSNpcSenses.update_targets] and
 ## [GSNpcSteering]. Only CI, which has no gs-sim, may waive the native half.
 
 const TURNING_BRAIN := "res://fixtures/turning_brain.gd"
@@ -13,6 +13,15 @@ class CountingSenses extends GSNpcSenses:
 	func update_target(npc: GSNpcInstance, candidates: Array, now_arg: float, cap: int = 32) -> StringName:
 		asked += 1
 		return super(npc, candidates, now_arg, cap)
+
+
+## A subclass with a [method perceives] of its own, which gs-sim must ask.
+class LookingSenses extends GSNpcSenses:
+	var looked := 0
+
+	func perceives(npc: GSNpcInstance, cand: Candidate) -> bool:
+		looked += 1
+		return super(npc, cand)
 
 
 func _test_native_passes() -> void:
@@ -36,14 +45,10 @@ func _test_update_targets() -> void:
 	def.require_line_of_sight = true
 	def.sight_range = 30.0
 	var alone := GSNpcSenses.new()
-	alone.native_enabled = false
-	var single := GSNpcSenses.new()
-	var script := GSNpcSenses.new()
-	script.native_enabled = false
-	var native := GSNpcSenses.new()
-	native.native_verify = true
+	var together := GSNpcSenses.new()
 	var counting := CountingSenses.new()
-	var all: Array[GSNpcSenses] = [alone, script, native, counting, single]
+	var looking := LookingSenses.new()
+	var all: Array[GSNpcSenses] = [alone, together, counting, looking]
 	var groups: Array = []
 
 	for senses in all:
@@ -58,7 +63,7 @@ func _test_update_targets() -> void:
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var differ := PackedInt32Array([0, 0, 0, 0])
+	var differ := PackedInt32Array([0, 0, 0])
 	var committed := 0
 
 	for t in 30:
@@ -74,12 +79,8 @@ func _test_update_targets() -> void:
 			alone.update_target(npc, list, now, 4)
 			committed += 1 if npc.has_target() else 0
 
-		for npc: GSNpcInstance in groups[4]:
-			single.update_target(npc, list, now, 4)
-
-		for g in range(1, 5):
-			if g < 4:
-				all[g].update_targets(groups[g], list, now, 4)
+		for g in range(1, 4):
+			all[g].update_targets(groups[g], list, now, 4)
 
 			for i in 30:
 				var want: GSNpcInstance = groups[0][i]
@@ -89,18 +90,14 @@ func _test_update_targets() -> void:
 						or got.target_since != want.target_since:
 					differ[g - 1] += 1
 
-	print("  native senses: %d decided, %d mismatched" % [native.native_decided, native.native_mismatches])
 	_check(committed > 100, "one update_target per NPC finds targets (%d commitments)" % committed)
-	_check(differ[0] == 0, "update_targets in script answers the same", "%d differ" % differ[0])
-	_check(differ[1] == 0, "and with the library", "%d differ" % differ[1])
-	_check(_waived(GSNpcSenses.NATIVE_CLASS) or (native.native_decided == 900 and native.native_mismatches == 0),
-		"every NPC went through the native pass and matched the script beside it",
-		"%d decided, %d mismatched" % [native.native_decided, native.native_mismatches])
-	_check(differ[3] == 0, "and so does one update_target per NPC with the library", "%d differ" % differ[3])
-	_check(_waived(GSNpcSenses.NATIVE_CLASS) or single.native_decided == 900, "which decided each of them",
-		"%d decided" % single.native_decided)
-	_check(counting.asked == 900 and differ[2] == 0, "a subclass is asked once per NPC, as its override expects",
-		"%d asked, %d differ" % [counting.asked, differ[2]])
+	_check(differ[0] == 0, "update_targets answers the same in one call", "%d differ" % differ[0])
+	_check(_waived(GSNpcSenses.NATIVE_CLASS) or together.native_decided == 900, "which decided each of them",
+		"%d decided" % together.native_decided)
+	_check(counting.asked == 900 and differ[1] == 0, "a subclass is asked once per NPC, as its override expects",
+		"%d asked, %d differ" % [counting.asked, differ[1]])
+	_check(looking.looked > 0 and differ[2] == 0, "and one with its own perceives is asked that",
+		"%d asked, %d differ" % [looking.looked, differ[2]])
 
 	for group: Array in groups:
 		for npc: GSNpcInstance in group:
@@ -112,28 +109,23 @@ func _test_update_targets() -> void:
 func _test_steering() -> void:
 	_section("steering: moved together")
 
-	# One frame for all three, so move_and_slide steps by the same delta in each.
-	var inline := _steer_run(false, false)
-	var queued := _steer_run(true, false)
-	var native := _steer_run(true, true)
-	print("  native steering: %d steered, %d differ from script" % [native[1], _steer_differ(inline[0], native[0])])
-	_check(inline[1] == 0 and inline[2] == 0, "off, no steer is queued")
-	_check(queued[2] == 600, "on, every steer waits for the flush", "%d steered" % queued[2])
-	_check(_steer_differ(inline[0], queued[0]) == 0, "and the script flush leaves every body where an inline steer does")
-	_check(_waived(GSNpcSteering.NATIVE_CLASS) or native[1] == 600, "gs-sim moves every queued body",
-		"%d native, %d script" % [native[1], native[2]])
-	_check(_steer_differ(inline[0], native[0]) == 0, "to the same place, velocity and facing as the script",
+	# One frame for both, so move_and_slide steps by the same delta in each.
+	var inline := _steer_run(false)
+	var native := _steer_run(true)
+	_check(inline[1] == 0, "off, no steer is queued")
+	_check(_waived(GSNpcSteering.NATIVE_CLASS) or native[1] == 600, "on, one call moves every queued body",
+		"%d together, %d singly" % [native[1], native[2]])
+	_check(_steer_differ(inline[0], native[0]) == 0, "to the same place, velocity and facing as one at a time",
 		"%d differ" % _steer_differ(inline[0], native[0]))
-	_check(native[3] > 1.0, "and they did move", "%.3f m" % native[3])
+	_check(_waived(GSNpcSteering.NATIVE_CLASS) or native[3] > 1.0, "and they did move", "%.3f m" % native[3])
 	_check_steer_order()
 	_done()
 
 
-## Twenty walkers over 30 ticks: [states, native steers, script steers, metres moved by velocity].
-func _steer_run(enabled: bool, native: bool) -> Array:
+## Twenty walkers over 30 ticks: [states, steers moved together, steers moved singly from the queue, metres moved by velocity].
+func _steer_run(enabled: bool) -> Array:
 	var spawner := _spawner()
 	spawner.steering.enabled = enabled
-	spawner.steering.native_enabled = native
 	var npcs: Array[GSNpcInstance] = []
 
 	for i in 20:
@@ -157,7 +149,7 @@ func _steer_run(enabled: bool, native: bool) -> Array:
 		states.append([body.global_transform, body.velocity])
 		speed += Vector2(body.velocity.x, body.velocity.z).length()
 
-	var out := [states, spawner.steering.native_steered, spawner.steering.script_steered, speed]
+	var out := [states, spawner.steering.native_steered, spawner.steering.settled, speed]
 	spawner.free()
 	return out
 
@@ -204,26 +196,22 @@ func _check_steer_order() -> void:
 	spawner.free()
 
 
-## The same for 2D bodies: the script flush, then the library when it has `steer_any`.
+## The same for 2D bodies.
 func _test_steering_flat() -> void:
 	_section("steering: 2D bodies moved together")
-	var inline := _flat_run(false, false)
-	var queued := _flat_run(true, false)
-	var native := _flat_run(true, true)
-	_check(queued[2] == 200 and queued[0] == inline[0], "queued in script, every 2D body ends where an inline steer puts it",
-		"%d steered" % queued[2])
-	_check(native[0] == inline[0], "and with the library")
-	_check(_waived(GSNpcSteering.NATIVE_CLASS) or not ClassDB.class_has_method(GSNpcSteering.NATIVE_CLASS, &"steer_any")
-		or native[1] == 200, "which moved each of them", "%d native, %d script" % [native[1], native[2]])
-	_check((inline[0][0] as Transform2D).origin != Vector2.ZERO, "and they did move")
+	var inline := _flat_run(false)
+	var native := _flat_run(true)
+	_check(native[0] == inline[0], "queued, every 2D body ends where an inline steer puts it")
+	_check(_waived(GSNpcSteering.NATIVE_CLASS) or native[1] == 200, "one call moved each of them",
+		"%d together, %d singly" % [native[1], native[2]])
+	_check(_waived(GSNpcSteering.NATIVE_CLASS) or (inline[0][0] as Transform2D).origin != Vector2.ZERO, "and they did move")
 	_done()
 
 
-## Ten 2D bodies of two kinds over 20 ticks: [transforms, native steers, script steers].
-func _flat_run(enabled: bool, native: bool) -> Array:
+## Ten 2D bodies of two kinds over 20 ticks: [transforms, steers moved together, steers moved singly].
+func _flat_run(enabled: bool) -> Array:
 	var spawner := _spawner()
 	spawner.steering.enabled = enabled
-	spawner.steering.native_enabled = native
 	var def := GSNpcDef.make(&"seer", BODY)
 	var brains: Array[GSNpcBrain] = []
 	var states: Array = []
@@ -255,7 +243,7 @@ func _flat_run(enabled: bool, native: bool) -> Array:
 		brain.unbind()
 		body.free()
 
-	var out := [states, spawner.steering.native_steered, spawner.steering.script_steered]
+	var out := [states, spawner.steering.native_steered, spawner.steering.settled]
 	spawner.free()
 	return out
 
