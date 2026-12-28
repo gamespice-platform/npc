@@ -1,9 +1,9 @@
 class_name GSNpcPacing
 extends RefCounted
-## The spawner's think loop, in gs-sim's `GSSimNpcTurns`: every NPC's turn in one call a tick, and the ticks of every brain that [method GSNpcBrain.paces] counted there, so only due brains think. Off ([member GSNpcSpawner.pacing] false), every brain thinks every tick.
+## The spawner's think loop, in gs-sim's `GSSimNpcPacing`: every NPC's turn in one call a tick, and the ticks of every brain that [method GSNpcBrain.paces] counted there, so only due brains think. Off ([member GSNpcSpawner.pacing] false), every brain thinks every tick.
 ## The stock AI thinks natively; a brain's own [method GSNpcBrain._npc_think], [method GSNpcBrain.think] or [method GSNpcBrain.think_paced] is still called.
 
-const NATIVE := &"GSSimNpcTurns"
+const NATIVE := &"GSSimNpcPacing"
 
 var _spawner: GSNpcSpawner
 
@@ -16,7 +16,7 @@ func _init(spawner: GSNpcSpawner) -> void:
 	if ClassDB.class_exists(NATIVE):
 		_turns = ClassDB.instantiate(NATIVE)
 	else:
-		push_error("gs-npc: gs-sim has no GSSimNpcTurns, so no NPC thinks")
+		push_error("gs-npc: gs-sim has no GSSimNpcPacing, so no NPC thinks")
 
 
 ## Whether pacing is on (after the last [method sync]).
