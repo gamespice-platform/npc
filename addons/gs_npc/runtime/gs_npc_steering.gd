@@ -72,21 +72,10 @@ func flush() -> void:
 	if _brains.is_empty():
 		return
 
-	for i in _brains.size():
-		var brain := _brains[i]
-
-		if brain != null and (brain._steer_slot != i or brain.npc == null or not brain.npc.is_alive()):
-			_brains[i] = null
-			_nodes[i] = null
-
 	var nat := library()
 
 	if nat != null:
-		native_steered += nat.steer_any(_nodes, _targets, _speeds, _deltas)  # perf-lint: allow dynamic_call one call for the tick's bodies
-
-	for brain in _brains:
-		if brain != null:
-			brain._steer_slot = -1
+		native_steered += maxi(nat.flush(_brains, _nodes, _targets, _speeds, _deltas), 0)
 
 	_brains.clear()
 	_nodes.clear()
@@ -107,11 +96,11 @@ func describe() -> Dictionary:  # perf-lint: allow untyped_array describe() is a
 ## gs-sim's `GSSimNpcSteer`, made once for every brain; null, said once, when the library is missing or too old.
 static func library() -> Object:
 	if _native == null and not _missing:
-		if ClassDB.class_has_method(NATIVE_CLASS, &"steer_body"):
+		if ClassDB.class_has_method(NATIVE_CLASS, &"flush"):
 			_native = ClassDB.instantiate(NATIVE_CLASS)
 		else:
 			_missing = true
-			push_error("gs-npc: gs-sim has no GSSimNpcSteer.steer_body, so no NPC moves")
+			push_error("gs-npc: gs-sim has no GSSimNpcSteer.flush, so no NPC moves")
 
 	return _native
 
