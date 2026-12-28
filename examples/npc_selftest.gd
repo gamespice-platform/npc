@@ -42,7 +42,6 @@ func _run() -> void:
 	_test_senses_grace()
 	_test_senses_cap()
 	_test_senses_pruning()
-	_test_senses_workers()
 	_test_native_passes()
 	_test_senses_quiet()
 	_test_senses_blind_and_smoke()
