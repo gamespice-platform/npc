@@ -69,31 +69,16 @@ func size_of(label: int) -> int:
 
 
 ## [param p_labels] grouped (a counting sort): a point labelled -1 is in no piece. Labels must be below the point count.
+## Sorted by GameSpice Sim; without it no piece has points.
 static func grouped(p_labels: PackedInt32Array) -> GSNpcNavPieces:
 	var out := GSNpcNavPieces.new()
-	var count := p_labels.size()
 	out.labels = p_labels
-	out.first.resize(count + 1)
-	out.first.fill(0)
+	var sim := GSNpcNavReach.native()
 
-	for i in count:
-		var label := p_labels[i]
-
-		if label >= 0:
-			out.first[label + 1] += 1
-
-	for label in count:
-		out.first[label + 1] += out.first[label]
-
-	out.order.resize(out.first[count])
-	var at := out.first.duplicate()
-
-	for i in count:
-		var label := p_labels[i]
-
-		if label >= 0:
-			out.order[at[label]] = i
-			at[label] += 1
+	if sim != null:
+		var sorted: Array = sim.grouped(p_labels)
+		out.first = sorted[0]
+		out.order = sorted[1]
 
 	return out
 

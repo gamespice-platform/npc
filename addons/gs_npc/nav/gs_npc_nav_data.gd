@@ -267,6 +267,16 @@ func nearest_point(p: Vector3, radius: float = -1.0) -> int:
 	return nearest_point_where(p, radius, Callable())
 
 
+## [method nearest_point] for each of [param places] in one query, leaving out those with no point near.
+func nearest_points(places: PackedVector3Array, radius: float = -1.0) -> PackedInt32Array:
+	_ensure_index()
+
+	if _native_points == null:
+		return PackedInt32Array()
+
+	return _native_points.nearest_each(places, point_radius if radius < 0.0 else radius)
+
+
 ## [method nearest_point], skipping every point [param accept] says no to. [param accept]
 ## is `func(index: int) -> bool`; an invalid Callable accepts everything.
 func nearest_point_where(p: Vector3, radius: float, accept: Callable) -> int:
