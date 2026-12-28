@@ -326,7 +326,7 @@ const PACE_TICKS := 1500
 
 ## Think pacing: brains that think every few ticks and stagger, possess, free, remove and spawn each other mid-tick
 ## give the same log of thoughts (who, when, with how many seconds) with pacing off, paced, and toggled on and off
-## every 97 ticks. Without gs-sim pacing does nothing and the log is the same trivially.
+## every 97 ticks. Without gs-sim no NPC thinks, and this fails.
 func _test_pacing() -> void:
 	_section("think pacing")
 
@@ -343,7 +343,7 @@ func _test_pacing() -> void:
 	var flags := [false]
 	var paced := _pace_run(true, 0, flags)
 	_check(paced == off, "pacing: the same log as each brain counting", _pace_diff(paced, off))
-	_check(flags[0] == ClassDB.class_exists(&"GSSimThinkPacer"), "and it paces exactly when the library is there")
+	_check(flags[0] == ClassDB.class_exists(&"GSSimNpcPacing"), "and it paces exactly when the library is there")
 
 	var toggled := _pace_run(true, 97)
 	_check(toggled == off, "pacing toggled every 97 ticks: the same log", _pace_diff(toggled, off))
