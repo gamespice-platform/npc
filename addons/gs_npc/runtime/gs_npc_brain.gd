@@ -39,6 +39,9 @@ const FACE_HOOK: PackedStringArray = ["face"]
 var _steering: RefCounted = null
 var _steer_slot := -1
 
+## gs-sim's `GSSimNpcBrains`, one for every brain.
+static var _brains: Object = null
+
 ## The counters a brain that keeps none of its own hands over: [since, owed, every]. Read only.
 const _PACE_START: Array = [0, 0.0, 1]
 
@@ -72,16 +75,13 @@ func unbind() -> void:
 	_steer_slot = -1
 
 
-## One simulated tick.
+## One simulated tick, natively; the spawner's own loop does the same for every NPC at once ([GSNpcPacing]).
 func think(delta: float) -> void:
-	age += delta
-	if drive != null and drive.active:
-		_npc_driven(delta)
-		return
-	if splits_think():
-		_npc_apply(_npc_decide(_npc_gather(delta)))
-		return
-	_npc_think(delta)
+	if _brains == null:
+		_brains = ClassDB.instantiate(&"GSSimNpcBrains")
+
+	if _brains != null:
+		_brains.think(self, delta)
 
 
 ## Whether this brain thinks as gather, decide, apply instead of [method _npc_think]. The spawner runs
