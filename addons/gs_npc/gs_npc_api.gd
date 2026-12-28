@@ -9,5 +9,6 @@ extends RefCounted
 # 13: GSNpcNavPieces (a native search's pieces: filtered plans skip unreachable goals). 14: GSNpcNavGraph.reaching, _pieces_reached; GSNpcNavPieces.grouped, groups_of (partial ends read pieces, not rings). 15: GSNpcNavNativeSearch (a filter's AStar3D searched in gs-sim GSSimNavSearch under npc_native_nav). 16: GSNpcSpawner.set_candidate_rows (the candidates as columns, no object per player). 17: GSNpcSenses.update_targets, GSNpcSensesBatch; GSNpcSteering and GSNpcSpawner.steering (a tick's steers moved together: gs-sim GSSimNpcSteer). 18: GSNpcPrey (a game's rows or a node group as the candidates: gs-sim GSSimPrey), 2D bodies in GSNpcSteering. 19: the due NPCs of a perception pass from gs-sim GSSimNpcTurns. 20: GSNpcNavEdits (a map's manual nav edits, saved and replayed: gs-sim GSSimNavEdit) and GSNpcNavTools (the nav_* commands).
 # The nav script fallbacks were removed with no level bump: native_enabled, is_native, native_nav (builder), is_native (line), script_walk, is_native_index, use_native_search; gs-sim is required.
 # The senses and steering scripts went the same way: GSNpcSensesBatch, GSNpcSenses.rank, rank_many, rank_into, decide, native, native_verify, native_mismatches, GSNpcSteering.native_enabled, script_steered.
-const LEVEL := 20
+# 21: GSNpcNavData.nearest_points (nearest_point for many places in one native query).
+const LEVEL := 21
 const OLDEST := 1
