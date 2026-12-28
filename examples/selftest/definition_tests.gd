@@ -40,7 +40,7 @@ func _test_catalogue() -> void:
 	_section("catalogue")
 
 	var cat := _catalogue()
-	_check(cat.size() == 5, "a catalogue holds what was added", "%d" % cat.size())
+	_check(cat.kind_count() == 5, "a catalogue holds what was added", "%d" % cat.kind_count())
 	_check(cat.get_npc(&"walker") != null, "and finds by id")
 	_check(cat.get_npc(&"nothing") == null, "and answers null for what is not there")
 	var categories := cat.categories()
@@ -61,9 +61,9 @@ func _test_catalogue() -> void:
 	}, rejected)
 
 	_check(
-		reloaded.size() == 2 and rejected.size() == 1,
+		reloaded.kind_count() == 2 and rejected.size() == 1,
 		"one bad entry does not condemn the file",
-		"%d kept, %d rejected" % [reloaded.size(), rejected.size()]
+		"%d kept, %d rejected" % [reloaded.kind_count(), rejected.size()]
 	)
 	_done()
 
@@ -140,7 +140,7 @@ func _test_profiles() -> void:
 	game_set.clear_cache()
 	var errors := PackedStringArray()
 	var cat := GSNpcProfiles.to_catalogue(game_set, errors)
-	_check(cat.size() == 3 and errors.size() == 2, "a catalogue keeps the good ones and reports the bad", "%d kept, %d errors" % [cat.size(), errors.size()])
+	_check(cat.kind_count() == 3 and errors.size() == 2, "a catalogue keeps the good ones and reports the bad", "%d kept, %d errors" % [cat.kind_count(), errors.size()])
 
 	var plain := GSNpcDef.from_dictionary({"id": "old", "scene": BODY, "health": 20})
 	_check(plain.extra.is_empty() and plain.menu.is_empty() and plain.max_health == 20.0, "a dictionary without extra still loads")
@@ -149,7 +149,7 @@ func _test_profiles() -> void:
 	_check(rt.extra == def.extra and rt.menu == def.menu, "extra survives a round trip")
 	var coded := GSNpcDef.make(&"c", BODY)
 	_check(coded.validate().ok and coded.extra.is_empty(), "code-built definitions are untouched")
-	_check(_catalogue().size() == 5, "and the catalogue built from code is intact")
+	_check(_catalogue().kind_count() == 5, "and the catalogue built from code is intact")
 	_check(GSNpcProfiles.schema().size() == 20, "the schema lists the common keys")
 	_check(GSNpcProfiles.profile_schemas()["npc"]["schema"].size() == 20, "profile_schemas names the npc kind for the validator")
 	# A set and its cached profiles point at each other; clear them or they leak at exit.

@@ -9,8 +9,6 @@ const NATIVE := &"GSSimCrowdGrid"
 
 var _spawner: GSNpcSpawner
 
-## The live NPCs' positions and the counts [method count_near_each] last gave; reused, never shrunk below their use.
-var _at := PackedVector3Array()
 var _counts := PackedInt32Array()
 
 ## GameSpice Sim's counter (a `GSSimCrowdGrid`), made by the first count; null: no library.
@@ -35,30 +33,14 @@ func npcs_near(point: Vector3, radius: float) -> Array[GSNpcInstance]:
 	return out
 
 
+# native-twin: GSSimCrowdGrid.count_near
 func count_near_each(points: PackedVector3Array, radius: float) -> PackedInt32Array:
-	var alive := 0
-
-	if _at.size() < _spawner._npcs.size():
-		_at.resize(_spawner._npcs.size())
-
-	for id in _spawner._npcs:
-		var npc: GSNpcInstance = _spawner._npcs[id]
-
-		if npc.is_alive():
-			_at[alive] = npc.position()
-			alive += 1
-
-	if _at.size() != alive:
-		_at.resize(alive)
-
 	var counter: Variant = native_counter()
-
 	if counter != null:
-		_counts = counter.count_within(points, _at, radius)
+		_counts = counter.count_near(_spawner, points, radius)
 	else:
 		_counts.resize(points.size())
 		_counts.fill(0)
-
 	return _counts
 
 

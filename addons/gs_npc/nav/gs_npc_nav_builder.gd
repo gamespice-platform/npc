@@ -222,17 +222,13 @@ func begin(map_id: StringName, digest: String) -> void:
 
 
 ## Hands the settings and boxes to GameSpice Sim. False, with an error, without its library.
+# native-twin: GSSimNavBuild.begin_native
 func _begin_native() -> bool:
-	if not GSNpcNavNativePasses.available():
+	if not ClassDB.class_exists(GSNpcNavNativePasses.CLASS):
 		_native = null
 		push_error("GSNpcNavBuilder: navigation is built by GameSpice Sim (gs_sim), which is not loaded.")
 		return false
-
-	if _native == null:
-		_native = GSNpcNavNativePasses.new()
-
-	_native.begin(self)
-	return true
+	return ClassDB.class_call_static(&"GSSimNavBuild", &"begin_native", self, GSNpcNavNativePasses)
 
 
 ## Runs the build for about [param budget_ms] milliseconds (0 = to the end); returns whether it finished.
@@ -315,8 +311,9 @@ func _step_edges() -> void:
 
 
 ## [member workers] resolved: at least one, and 1 where the platform has no threads.
+# native-twin: GSSimNavBuild.worker_count
 func _worker_count() -> int:
-	return maxi(GSParallel.resolve_workers(workers), 1)
+	return ClassDB.class_call_static(&"GSSimNavBuild", &"worker_count", GSParallel.resolve_workers(workers))
 
 
 ## Links and bridges ([GSNpcNavLinks]), then on to cover.
@@ -342,10 +339,9 @@ func _step_cover() -> void:
 	_native.step_cover(self, total)
 
 
+# native-twin: GSSimNavBuild.apply_cover
 func _apply_cover() -> void:
-	for i in _cover_has.size():
-		if _cover_has[i] != 0:
-			_nav.add_cover(_nav.points[i], _cover_normal[i], GSNpcNavData.Cover.IN_COVER)
+	ClassDB.class_call_static(&"GSSimNavBuild", &"apply_cover", self)
 
 
 func _finish() -> void:
@@ -353,13 +349,6 @@ func _finish() -> void:
 		_native.clear()
 	_phase = Phase.DONE
 	_publish(1.0, "done")
-
-
-## The most two neighbours may differ in height: a step on a floor, the slope on uneven ground.
-func _rise(a: Vector3, b: Vector3, slope_a: float, slope_b: float) -> float:
-	if slope_a <= 0.0 or slope_b <= 0.0:
-		return spacing * 0.5
-	return minf(slope_a, slope_b) * Vector2(a.x - b.x, a.z - b.z).length()
 
 
 func _overhead() -> float:
@@ -372,11 +361,9 @@ func _under_feet() -> float:
 
 ## Whether the straight line between two points passes through an obstacle, as GameSpice Sim samples it:
 ## never true without the library. Asked by [GSNpcNavLinks] during a build.
+# native-twin: GSSimNavBuild.crosses
 func _crosses_obstacle(a: Vector3, b: Vector3) -> bool:
-	if _native == null and not _begin_native():
-		return false
-
-	return _native.crosses(a, b)
+	return (_native != null or _begin_native()) and _native.crosses(a, b)
 
 
 func describe() -> Dictionary:

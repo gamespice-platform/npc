@@ -49,7 +49,7 @@ func size_of(label: int) -> int:
 static func grouped(p_labels: PackedInt32Array) -> GSNpcNavPieces:
 	var out := GSNpcNavPieces.new()
 	out.labels = p_labels
-	var sim := GSNpcNavReach.native()
+	var sim := GSNpcNavReach.native
 
 	if sim != null:
 		var sorted: Array = sim.grouped(p_labels)

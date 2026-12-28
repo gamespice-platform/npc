@@ -34,8 +34,6 @@ var _health: Dictionary = {}
 ## Which optional methods [member view] has, read when it is set.
 var _view_stumps := false
 var _view_severs := false
-## The bones of a limb with none listed. Read only.
-const _NO_BONES: Array = []
 var _gone: Dictionary = {}
 
 static var _rest_cache: Dictionary = {}
@@ -97,24 +95,9 @@ func apply_mask(m: int) -> void:
 
 
 ## The nearest intact limb whose region contains [param world_point], or `&""`.
+# native-twin: GSSimNpcLimbs.limb_at
 func limb_at(world_point: Vector3) -> StringName:
-	if _picker == null:
-		return &""
-	var names: Array[StringName] = []
-	var points := PackedVector3Array()
-	var counts := PackedInt32Array()
-	var radii := PackedFloat64Array()
-	for k in defs:
-		if _gone.has(k):
-			continue
-		var d := defs[k] as Dictionary
-		var line := points_of(d)
-		names.append(k)
-		points.append_array(line)
-		counts.append(line.size())
-		radii.append(float(d.get("radius", 0.3)))
-	var best: int = _picker.pick(points, counts, radii, world_point)
-	return names[best] if best >= 0 else &""
+	return _picker.limb_at(self, world_point) if _picker != null else &""
 
 
 ## Hurts the limb at [param world_point]. Returns the limb it severed, or `&""` (nothing there, or it held).
@@ -200,41 +183,9 @@ func describe() -> Dictionary:
 
 
 ## World-space polyline of a limb: each of its bones' origins, then a tip past the last one.
+# native-twin: GSSimNpcLimbs.points_of
 func points_of(d: Dictionary) -> PackedVector3Array:
-	var bones: Array = d.get("bones", _NO_BONES)
-	var out := PackedVector3Array()
-	var live := skeleton
-	if live != null:
-		for b in bones:
-			var i := live.find_bone(String(b))
-			if i >= 0:
-				out.append(live.global_transform * live.get_bone_global_pose(i).origin)
-				if out.size() == 1 and bones.size() == 1 and live.get_bone_parent(i) >= 0:
-					out.insert(0, live.global_transform * live.get_bone_global_pose(live.get_bone_parent(i)).origin)
-		_add_tip(out, d)
-		return out
-	var rest := rest_points(rest_model)
-	var host := get_parent() as Node3D
-	var xf := host.global_transform if host != null and host.is_inside_tree() else Transform3D.IDENTITY
-	for b: Variant in bones:
-		var bone := StringName(b)  # perf-lint: allow alloc config bone names are Strings; the rest keys are StringNames
-		if rest.has(bone):
-			out.append(xf * (rest[bone] as Vector3))
-			if out.size() == 1 and bones.size() == 1:
-				var parent: Variant = rest.get(_parent_key(b), &"")
-				if rest.has(parent):
-					out.insert(0, xf * (rest[parent] as Vector3))
-	_add_tip(out, d)
-	return out
-
-
-func _add_tip(out: PackedVector3Array, d: Dictionary) -> void:
-	if out.size() >= 2:
-		var dir := out[out.size() - 1] - out[out.size() - 2]
-		if dir.length() > 0.001:
-			out.append(out[out.size() - 1] + dir.normalized() * float(d.get("tip", 0.0)))
-	elif out.size() == 1:
-		out.append(out[0])
+	return _picker.points_of(self, d) if _picker != null else PackedVector3Array()
 
 
 ## Keeps [param points] (bone to origin, as [method rest_points] returns) under a synthetic [param path] a host measured itself.
@@ -275,7 +226,3 @@ static func rest_points(path: String) -> Dictionary:
 		_rest_cache[path] = out
 	return out
 
-
-# The "@bone" key of [param bone]'s parent in a [method rest_points] dictionary.
-static func _parent_key(bone: Variant) -> String:
-	return "@" + String(bone)  # perf-lint: allow string_build one limb of one bone, the key rest_points wrote

@@ -6,7 +6,7 @@ extends "res://examples/selftest/native_batch_tests.gd"
 func _test_nav_edits() -> void:
 	_section("navigation manual edits")
 
-	if GSNpcNavEdits.native() == null:
+	if GSNpcNavEdits.native == null:
 		var waived := OS.has_environment("CI")
 
 		# 12 checks either way (CHECKS): the edits need GameSpice Sim, which CI does not install.

@@ -46,14 +46,9 @@ func feed_group(tree: SceneTree, group: StringName) -> void:
 
 
 ## One [GSNpcSenses.Candidate] per row of [param list], for [method GSNpcSpawner.set_candidates].
+# native-twin: GSSimPrey.rows_as
 static func as_objects(list: Array) -> Array:  # perf-lint: allow untyped_array the spawner's list is a plain Array
-	var out: Array = []  # perf-lint: allow all the spawner's list is a plain Array
-
-	for row: Variant in list:
-		out.append(GSNpcSenses.Candidate.new(row["id"], row["position"], row.get("faction", FACTION),  # perf-lint: allow all only for rows the columns cannot hold
-			float(row.get("loudness", LOUDNESS))))
-
-	return out
+	return ClassDB.class_call_static(&"GSSimPrey", &"rows_as", list, GSNpcSenses.Candidate, FACTION, LOUDNESS) if ClassDB.class_exists(NATIVE_CLASS) else list.slice(0, 0)
 
 
 ## The candidates an attack reaches, nearest first, as `{id, position, d}`: within [param radius] metres on the ground

@@ -57,20 +57,16 @@ var native_decided: int = 0
 
 const NATIVE_CLASS := &"GSSimNpcSenses"
 
-## What a subclass may override; [method update_target] and [method perceives] are asked wherever one does.
-const ASK_HOOK: PackedStringArray = ["update_target"]
-const SEE_HOOK: PackedStringArray = ["perceives"]
 ## Methods this class no longer has: a subclass still declaring one is told, never silently ignored.
 const GONE_HOOKS: PackedStringArray = ["decide", "_perceives_at", "_has_line_of_sight"]
 
-static var _library: Object = null
-static var _missing := false
-static var _told: Dictionary = {}
+## gs-sim's `GSSimNpcSenses`; null without the library.
+static var native: Object = GSNativeHooks.make(NATIVE_CLASS, "no NPC perceives anything")
+static var _told: Dictionary[Script, bool] = {}
 
-var _blockers: Array = []
+var _blockers: Array[Dictionary] = []
 var _next_blocker: int = 1
 var _packed := Packed.new()
-var _due: Array[GSNpcInstance] = []
 
 
 func _init() -> void:
@@ -108,44 +104,33 @@ func clear_sight_blockers() -> void:
 
 
 ## Whether a sight line between two points passes through any live blocker.
+# native-twin: GSSimNpcSenses.blocked
 func sight_blocked(from: Vector3, to: Vector3) -> bool:
 	if _blockers.is_empty():
 		return false
-
 	var rows := packed_blockers()
-	var nat := library()
-	return nat != null and nat.blocked(rows, now, from, to)  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
+	return native != null and native.blocked(rows, now, from, to)  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
 
 
 ## Whether [param npc] can perceive [param cand] right now, ignoring commitment.
 ## Sight is range + cone + optional occlusion; hearing is range only, so there is no perfect blind spot behind.
+# native-twin: GSSimNpcSenses.perceives
 func perceives(npc: GSNpcInstance, cand: Candidate) -> bool:
 	if npc == null or cand == null or not npc.is_alive() or npc.def == null:
 		return false
-
 	if cand.faction == npc.def.faction:
 		return false
-
-	var nat := library()
-	return nat != null and nat.perceives(self, npc, cand, now, packed_blockers())  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
+	return native != null and native.perceives(self, npc, cand, now, packed_blockers())  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
 
 
 ## Picks or keeps a target for [param npc]. Returns its id, or empty for none.
 ## [param now_arg] is simulated seconds (kept in [member now]). Candidates within reach are tested nearest first, at most
 ## [param candidate_cap], plus the committed one.
-func update_target(npc: GSNpcInstance, candidates: Array, now_arg: float,
+# native-twin: GSSimNpcSenses.update_target
+func update_target(npc: GSNpcInstance, candidates: Array[Variant], now_arg: float,
 		candidate_cap: int = 32) -> StringName:
-	if npc == null or not npc.is_alive() or npc.def == null:
-		return &""
-
-	_packed.fill(candidates)
-	# Only a pass over many keeps `sense_quiet`; this one leaves it as it was.
-	var quiet := npc.sense_quiet
-	_due.append(npc)
-	sense(_due, _packed, candidates, now_arg, candidate_cap)
-	_due.clear()
-	npc.sense_quiet = quiet
-	return npc.target_id
+	now = now_arg
+	return native.update_target(self, _packed, npc, candidates, now_arg, candidate_cap, packed_blockers()) if native != null else &""
 
 
 ## [method update_target] for each of [param npcs] in one gs-sim call: what a game that runs its own NPCs calls once a
@@ -161,36 +146,25 @@ func update_targets(npcs: Array[GSNpcInstance], candidates: Array, now_arg: floa
 
 
 ## Whether this class decides one NPC at a time, by an [method update_target] of its own.
+# native-twin: GSSimNpcSenses.asks
 func asks_per_npc() -> bool:
-	return GSNativeHooks.overridden(self, GSNpcSenses, ASK_HOOK, "npc senses")
+	return native != null and native.asks(self)
 
 
 ## Whether this class has a [method perceives] of its own, which gs-sim then asks with the candidate as an object.
+# native-twin: GSSimNpcSenses.sees
 func sees_per_npc() -> bool:
-	return GSNativeHooks.overridden(self, GSNpcSenses, SEE_HOOK, "npc sight")
+	return native != null and native.sees(self)
 
 
 ## The pass over [param due] in gs-sim. [param list] is [param packed]'s candidates as objects, read only when they did
 ## not come as rows or [method sees_per_npc]. [param emitter], if any, emits `target_changed` right after an NPC whose
 ## target changed. Main thread: the pass casts rays.
+# native-twin: GSSimNpcSenses.sense
 func sense(due: Array[GSNpcInstance], packed: Packed, list: Array, now_arg: float, cap: int, emitter: Object = null) -> void:  # perf-lint: allow untyped_array the candidates are a plain Array in every senses call
 	now = now_arg
-	var nat := library()
-
-	if nat != null:
-		nat.sense(self, due, packed, list, now_arg, cap, packed_blockers(), emitter)  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
-
-
-## gs-sim's `GSSimNpcSenses`, or null (said once) without it: nobody perceives anything then.
-static func library() -> Object:
-	if _library == null and not _missing:
-		if ClassDB.class_exists(NATIVE_CLASS):
-			_library = ClassDB.instantiate(NATIVE_CLASS)
-		else:
-			_missing = true
-			push_error("gs-npc needs a gs-sim with %s: no NPC perceives anything" % NATIVE_CLASS)
-
-	return _library
+	if native != null:
+		native.sense(self, due, packed, list, now_arg, cap, packed_blockers(), emitter)  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
 
 
 ## Candidates as packed arrays, built once a tick: what gs-sim ranks.
@@ -231,11 +205,10 @@ class Packed:
 			firsts[i] = _index.get_or_add(names[i], i)
 
 	## The candidates as [Candidate]s, read in gs-sim.
-	func fill(candidates: Array) -> void:
-		var nat := GSNpcSenses.library()
-
-		if nat != null:
-			nat.pack(self, candidates)  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
+	# native-twin: GSSimNpcSenses.pack
+	func fill(candidates: Array[Variant]) -> void:
+		if GSNpcSenses.native != null:
+			GSNpcSenses.native.pack(self, candidates)
 
 	## The faction's number in [member factions], or -1 when no candidate has it.
 	func faction_of(faction: StringName) -> int:

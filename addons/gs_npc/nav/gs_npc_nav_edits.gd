@@ -28,8 +28,8 @@ var stale: PackedInt32Array = PackedInt32Array()
 var revision: int = 0
 
 
-static func native() -> Object:
-	return ClassDB.instantiate(NATIVE) if ClassDB.class_exists(NATIVE) else null
+## gs-sim's `GSSimNavEdit`; null without the library.
+static var native: Object = GSNativeHooks.make(NATIVE, "navigation edits are not applied")
 
 
 # hot-script: menu a nav_* console command or editor request, run when an admin asks
@@ -123,7 +123,7 @@ func forget() -> int:
 ## A copy of [param base] with the edits replayed; [param base] itself when there are none, or no library.
 func apply(base: GSNpcNavData) -> GSNpcNavData:
 	stale = PackedInt32Array()
-	var tool := native()
+	var tool := native
 
 	if base == null or ops.is_empty() or tool == null:
 		return base

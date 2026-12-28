@@ -41,14 +41,9 @@ func can_walk_flanked(
 
 # Binds on first use. Main thread then; path workers only meet a walker [method GSNpcNavGraph.find_paths] bound.
 # With the leg memo off the graph's answers change under one filter, so the snapshot lasts one frame.
+# native-twin: GSSimNavLine.ready
 func _ready_for(g: GSNpcNavGraph) -> bool:
-	if not g.is_ready():
-		return false
-
-	if _native_line == null or _native_filter != g.filter or (not g.memo_legs and _loaded_frame != Engine.get_process_frames()):
-		g._bind_line(g._native_for(g.filter))
-
-	return _native_line != null
+	return ClassDB.class_call_static(&"GSSimNavLine", &"ready", self, g)
 
 
 ## Points [method can_walk_straight] at the walker for the current filter ([param astar] is its search), loading its

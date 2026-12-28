@@ -51,26 +51,9 @@ static func forget_legs(g: GSNpcNavGraph) -> void:
 
 ## The leg memo for the current filter and [param corridor], or null. It lives on that filter's
 ## [AStar3D], so whatever rebuilds the native graph (a new filter, flags, links) forgets it too.
+# native-twin: GSSimNavLine.leg_memo
 static func leg_memo(g: GSNpcNavGraph, corridor: float) -> Variant:
-	if not g.memo_legs or not g.is_ready():
-		# Off for the same reason: an answer that changes under a fixed filter cannot come from a snapshot either.
-		# A fresh snapshot for this smoothing.
-		if g.is_ready():
-			g._bind_line(g._native_for(g.filter))
-		else:
-			g._unbind_line()
-		return null
-
-	var astar := g._native_for(g.filter)
-	g._line.bind(g, astar)
-	var key := &"gs_legs" if corridor < 0.0 else StringName("gs_legs_%s" % corridor)
-	var memo: Dictionary = astar.get_meta(key, {})
-
-	if memo.is_empty() or int(memo.get(&"count", 0)) > GSNpcNavGraph.LEG_MEMO_MAX:
-		memo = {&"count": 0}
-		astar.set_meta(key, memo)
-
-	return memo
+	return ClassDB.class_call_static(&"GSSimNavLine", &"leg_memo", g, corridor, GSNpcNavGraph.LEG_MEMO_MAX)
 
 
 static func leg_walkable(g: GSNpcNavGraph, memo: Variant, a: Vector3, b: Vector3, corridor: float) -> bool:

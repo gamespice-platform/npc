@@ -32,8 +32,6 @@ var _dir_pace_changed := false
 var _dir_candidates := false
 var _dir_paths := false
 
-## What a brain overrides to turn its body itself.
-const FACE_HOOK: PackedStringArray = ["face"]
 
 ## The director's [GSNpcSteering], untyped because it names this class, and this brain's place in its queue (-1: none).
 var _steering: RefCounted = null
@@ -253,43 +251,30 @@ func _settle_steer() -> void:
 
 
 ## The step itself, now: gs-sim moves the body and turns it. A brain with its own [method face] is asked for the turn.
+# native-twin: GSSimNpcSteer.step_brain
 func _steer_body(to: Vector3, speed: float, delta: float) -> void:
-	var nat := GSNpcSteering.library()
-
-	if nat == null:
-		return
-
-	var turns := not GSNativeHooks.overridden(self, GSNpcBrain, FACE_HOOK, "npc steering")
-	var way: Vector3 = nat.steer_body(npc.node, to, speed, delta, turns)  # perf-lint: allow dynamic_call gs-sim is reached by name
-
-	if way != Vector3.ZERO:
-		face(way)
+	if GSNpcSteering.native != null:
+		GSNpcSteering.native.step_brain(self, npc.node, to, speed, delta)
 
 
 ## Points the body along [param direction], horizontally.
+# native-twin: GSSimNpcSteer.face_body
 func face(direction: Vector3) -> void:
 	if npc == null or not npc.is_alive():
 		return
-
 	_settle_steer()
-
-	var nat := GSNpcSteering.library()
-
-	if nat != null:
-		nat.face_body(npc.node, direction)  # perf-lint: allow dynamic_call gs-sim is reached by name
+	if GSNpcSteering.native != null:
+		GSNpcSteering.native.face_body(npc.node, direction)
 
 
 ## Stops the body dead, horizontally.
+# native-twin: GSSimNpcSteer.halt_body
 func halt() -> void:
 	if npc == null or not npc.is_alive():
 		return
-
 	_settle_steer()
-
-	var nat := GSNpcSteering.library()
-
-	if nat != null:
-		nat.halt_body(npc.node)  # perf-lint: allow dynamic_call gs-sim is reached by name
+	if GSNpcSteering.native != null:
+		GSNpcSteering.native.halt_body(npc.node)
 
 
 func describe() -> Dictionary:

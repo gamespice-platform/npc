@@ -166,9 +166,9 @@ var _last_spawn: Dictionary = {}
 ## What the NPCs can perceive this tick. Rebuilt by the host; never cached across
 ## ticks, because a candidate list held across ticks is a list of where people were.
 var _candidates: Array = []
-var _split: Array = []  ## This tick's split-think [GSNpcBrain]s, filled by gs-sim (untyped: a native call refuses a typed array).
+var _split: Array[Variant] = []  ## This tick's split-think [GSNpcBrain]s, filled by gs-sim (untyped: a native call refuses a typed array).
 var _gathered: Array[Variant] = []  ## What each of [member _split] gathered.
-const _NO_IDS: Array = []  ## No NPC ids. Read only.
+const _NO_IDS: Array[int] = []  ## No NPC ids. Read only.
 
 ## Candidate id -> position, for [method candidate_position]. Rebuilt with the list.
 var _candidate_positions: Dictionary = {}

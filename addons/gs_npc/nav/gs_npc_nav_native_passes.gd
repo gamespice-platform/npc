@@ -19,11 +19,6 @@ var _sim: Object = null
 var _edges := PackedInt32Array()
 
 
-## Whether GameSpice Sim is installed.
-static func available() -> bool:
-	return ClassDB.class_exists(CLASS)
-
-
 ## Hands the builder's settings and boxes over for a new build.
 func begin(b: GSNpcNavBuilder) -> void:
 	if _sim == null:
@@ -144,6 +139,12 @@ func step_cover(b: GSNpcNavBuilder, total: int) -> void:
 
 
 ## Whether the straight line between two points passes through an obstacle, sampled every half grid step.
+## The bridge candidates of [GSNpcNavLinks] between the pieces of [param parent], as (distance, i, j), shortest first.
+# native-twin: GSSimNavBuild.bridge_pairs
+func bridge_pairs(b: GSNpcNavBuilder, parent: PackedInt32Array) -> PackedVector3Array:
+	return _sim.bridge_pairs(b._nav.points, parent, b._slopes, b.spacing, b.bridge_gap)
+
+
 func crosses(from: Vector3, to: Vector3) -> bool:
 	return _sim.crosses(from, to)
 

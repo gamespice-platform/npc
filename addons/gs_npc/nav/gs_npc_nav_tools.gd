@@ -203,7 +203,7 @@ func _run_on_graph(verb: String, args: PackedStringArray, here: Vector3, out: Di
 		_fail("No navigation graph yet.")
 		return
 
-	var tool := GSNpcNavEdits.native()
+	var tool := GSNpcNavEdits.native
 
 	if tool == null:
 		_fail("This needs GameSpice Sim 189 or newer.")

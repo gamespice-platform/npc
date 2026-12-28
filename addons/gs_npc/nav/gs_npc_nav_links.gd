@@ -93,20 +93,9 @@ static func _bridge_pieces(b: GSNpcNavBuilder) -> void:
 	var points := nav.points
 	var parent := GSNpcNavIndex.pieces(nav, points.size())
 
-	var found: Array[Vector3] = []
-
-	for i in points.size():
-		for j in nav.points_within(points[i], b.bridge_gap):
-			if j <= i or GSNpcNavIndex.piece_of(parent, i) == GSNpcNavIndex.piece_of(parent, j):
-				continue
-
-			if absf(points[i].y - points[j].y) > b._rise(points[i], points[j], b._slopes[i], b._slopes[j]):
-				continue
-
-			if not b._crosses_obstacle(points[i], points[j]):
-				found.append(Vector3(points[i].distance_to(points[j]), i, j))
-
-	found.sort_custom(func(x: Vector3, y: Vector3) -> bool: return x.x < y.x or (x.x == y.x and (x.y < y.y or (x.y == y.y and x.z < y.z))))
+	if b._native == null and not b._begin_native():
+		return
+	var found := b._native.bridge_pairs(b, parent)
 	var bridged := 0
 
 	for pair in found:

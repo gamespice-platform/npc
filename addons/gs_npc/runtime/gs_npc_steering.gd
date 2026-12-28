@@ -16,8 +16,8 @@ const NATIVE_CLASS := &"GSSimNpcSteer"
 ## What the native call stands in for on a brain; a game's own version of one keeps that brain in script.
 const HOOKS: PackedStringArray = ["face", "_steer_body"]
 
-static var _native: Object = null
-static var _missing := false
+## gs-sim's `GSSimNpcSteer`, made once for every brain; null without the library.
+static var native: Object = GSNativeHooks.make(NATIVE_CLASS, "no NPC moves")
 
 var _open := false
 var _brains: Array[GSNpcBrain] = []
@@ -52,17 +52,10 @@ func add(brain: GSNpcBrain, to: Vector3, speed: float, delta: float) -> bool:
 
 
 ## Moves [param brain]'s queued step now, for a brain that turns, halts or steers again in the same tick.
+# native-twin: GSSimNpcSteer.settle
 func settle(brain: GSNpcBrain) -> void:
-	var slot := brain._steer_slot
-	brain._steer_slot = -1
-
-	if slot < 0 or slot >= _brains.size() or _brains[slot] != brain:
-		return
-
-	_brains[slot] = null
-	_nodes[slot] = null
-	settled += 1
-	brain._steer_body(_targets[slot], _speeds[slot], _deltas[slot])
+	if native != null:
+		native.settle(self, brain)
 
 
 ## Moves every queued body, in the order the brains asked. An NPC that died since is left where it is.
@@ -72,10 +65,8 @@ func flush() -> void:
 	if _brains.is_empty():
 		return
 
-	var nat := library()
-
-	if nat != null:
-		native_steered += maxi(nat.flush(_brains, _nodes, _targets, _speeds, _deltas), 0)
+	if native != null:
+		native_steered += maxi(native.flush(_brains, _nodes, _targets, _speeds, _deltas), 0)
 
 	_brains.clear()
 	_nodes.clear()
@@ -87,22 +78,10 @@ func flush() -> void:
 func describe() -> Dictionary:  # perf-lint: allow untyped_array describe() is a plain Dictionary in every class
 	return {
 		"enabled": enabled,
-		"native": library() != null,
+		"native": native != null,
 		"native_steered": native_steered,
 		"settled": settled,
 	}
-
-
-## gs-sim's `GSSimNpcSteer`, made once for every brain; null, said once, when the library is missing or too old.
-static func library() -> Object:
-	if _native == null and not _missing:
-		if ClassDB.class_has_method(NATIVE_CLASS, &"flush"):
-			_native = ClassDB.instantiate(NATIVE_CLASS)
-		else:
-			_missing = true
-			push_error("gs-npc: gs-sim has no GSSimNpcSteer.flush, so no NPC moves")
-
-	return _native
 
 
 func _in_script(brain: GSNpcBrain) -> bool:

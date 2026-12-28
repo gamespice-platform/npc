@@ -69,7 +69,7 @@ func has(id: StringName) -> bool:
 	return get_npc(id) != null
 
 
-func size() -> int:
+func kind_count() -> int:
 	return npcs.size()
 
 
