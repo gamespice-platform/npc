@@ -99,9 +99,6 @@ var _held: Dictionary = {}
 ## on a target at different ranges would be a game design decision, and it belongs in the definition.
 var senses: GSNpcSenses = null
 
-## Kept for the games that still set it: gs-sim ranks the candidates of a whole pass in one call, on this thread.
-var sense_workers: int = 0
-
 ## How far a goal may move before a path is recomputed, in metres.
 var repath_drift: float = 2.5
 
