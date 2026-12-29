@@ -4,6 +4,12 @@ Computer-controlled characters for a Godot 4 game. GameSpice NPC gives you a cat
 
 > A [GameSpice](https://gamespice.net) addon under MIT, built with Claude Code. The headless suite is `examples/npc_selftest.tscn`. The games in [Zee's Games](https://zeesgames.com) are built on the GameSpice addons and run on live servers, and the ones with bots or monsters use this for them.
 
+## In game
+
+The zombies in [Zombie Zone](https://github.com/zees-games/game-zombie-zone) are GameSpice NPC characters.
+
+![A horde of mixed zombies closing on the team in a shop room](https://raw.githubusercontent.com/zees-games/game-zombie-zone/main/docs/screenshots/horde.png)
+
 ## The server owns every NPC
 
 An NPC's position comes from a pathfinder, a steering pass and, for a rigid-body NPC, a physics solver. None of those give the same answer on two machines, so a predicted NPC would be corrected all the time. The server runs every NPC. A client draws what it is told, a few tens of milliseconds in the past.
