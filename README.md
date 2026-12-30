@@ -168,6 +168,12 @@ These games include it:
 
 The whole collection is at [zeesgames.com](https://zeesgames.com).
 
+## Documentation
+
+- [`docs/history.md`](docs/history.md): Bugs worth recognising if they come back.
+- [`docs/navigation.md`](docs/navigation.md): Godot's own answer is NavigationRegion3D baking a NavigationMesh from source geometry at edit time.
+- [`docs/runtime.md`](docs/runtime.md): A director deciding whether it can afford four more zombies must answer that without loading four scenes, and a spawn menu of eighty entity kinds...
+
 ## Status
 
 GameSpice is still a big work in progress and in active development. A lot of it works, but it is not ready yet.

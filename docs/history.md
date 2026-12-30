@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # History
 
 Bugs worth recognising if they come back. All parsed cleanly and none errored. The rule each left is in [runtime.md](runtime.md) or [navigation.md](navigation.md).
