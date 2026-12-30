@@ -5,7 +5,7 @@ extends RefCounted
 var _spawner: GSNpcSpawner
 ## def id -> GSNpcNavFilter, built on first use.
 var _filters: Dictionary = {}
-## The queued repaths, in the order asked: each one's path, query and goal at the same index.
+## The queued repaths, answered in gs-sim after the brains think, in the order asked: each one's path, query and goal at the same index.
 var _paths: Array[GSNpcPath] = []
 var _queries: Array[GSNpcNavGraph.PathQuery] = []
 var _goals := PackedVector3Array()
@@ -17,7 +17,9 @@ func _init(spawner: GSNpcSpawner) -> void:
 
 
 func reset() -> void:
-	_clear_queue(_paths.size())
+	_paths.clear()
+	_queries.clear()
+	_goals.clear()
 	_pending.clear()
 
 
@@ -81,42 +83,6 @@ func _enqueue(npc: GSNpcInstance, path: GSNpcPath, goal: Vector3) -> void:
 	_paths.append(path)
 	_queries.append(q)
 	_goals.append(goal)
-
-
-func answer() -> void:
-	var n := _paths.size()
-
-	if n == 0:
-		return
-
-	_pending.clear()
-
-	if not _spawner.has_nav():
-		_clear_queue(n)
-		return
-
-	_spawner.nav.find_paths(_queries, _spawner.path_workers)
-
-	for i in n:
-		var q := _queries[i]
-		_paths[i].set_points(q.points, _spawner.now(), _goals[i])
-		_paths[i].partial = q.partial
-
-	_clear_queue(n)
-
-
-## Drops the first [param n] queued repaths: the answered ones. One queued while they were
-## answered stays for the next tick, as it did when the queue was swapped out.
-func _clear_queue(n: int) -> void:
-	if n >= _paths.size():
-		_paths.clear()
-		_queries.clear()
-		_goals.clear()
-		return
-
-	_paths = _paths.slice(n)
-	_queries = _queries.slice(n)
-	_goals = _goals.slice(n)
 
 
 ## Cached because it is otherwise rebuilt on every repath, for contents that never change after load.

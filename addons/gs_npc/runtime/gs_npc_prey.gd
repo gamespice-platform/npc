@@ -1,7 +1,7 @@
 class_name GSNpcPrey
 extends RefCounted
 ## Whom a spawner's NPCs may hunt, from a game's rows or a node group to the spawner's candidate columns once a tick, and
-## the loops over them. The loops are gs-sim's `GSSimPrey`; without it rows go in as objects, groups and attacks find nobody.
+## the loops over them. The loops are gs-sim's `GSSimPrey`; without it nobody is found.
 ## A pack that may run beside an older gs-npc reaches it as an [Object], without naming this class.
 
 const NATIVE_CLASS := &"GSSimPrey"
@@ -27,22 +27,15 @@ func feed(list: Array) -> void:  # perf-lint: allow untyped_array a game's rows 
 	var nat := library()
 
 	if nat != null:
-		var plain := Array(list, TYPE_NIL, &"", null) if list.is_typed() else list  # perf-lint: allow alloc a typed list cannot be passed to the library
-
-		if nat.gather(plain, FACTION, LOUDNESS):
-			_take_native(nat)
-			return
-
-	object_fed += 1
-	_spawner.set_candidates(as_objects(list))
+		nat.feed(self, list, GSNpcSenses.Candidate)
 
 
 ## [method feed] from the [Node3D]s of [param group]: each by its name, where it is.
 func feed_group(tree: SceneTree, group: StringName) -> void:
 	var nat := library()
 
-	if nat != null and nat.gather_group(tree, group, FACTION, LOUDNESS):
-		_take_native(nat)
+	if nat != null:
+		nat.feed_group(self, tree, group)
 
 
 ## One [GSNpcSenses.Candidate] per row of [param list], for [method GSNpcSpawner.set_candidates].
@@ -73,21 +66,6 @@ func targets_within(from: Vector3, forward: Vector3, radius: float, height: floa
 	return out
 
 
-## The first of [param ids], from [param start] on, that the reclaim sweep takes: a living NPC without a target, past
-## the grace, with no candidate within the root of [param limit_sq]. The size of [param ids] when there is none, or
-## without the library (which reclaims nothing).
-func first_far(ids: Array, start: int, limit_sq: float) -> int:  # perf-lint: allow untyped_array Dictionary.keys() is a plain Array
-	var nat := library()
-
-	if nat == null:
-		return ids.size()
-
-	var perception: GSNpcPerception = _spawner._perception
-	var near: Variant = perception.packed.positions if perception.rows else _spawner._candidates
-	return nat.first_far(_spawner._npcs, ids, start, GSNpcInstance,
-		_spawner._now - _spawner.limits.reclaim_grace, near, limit_sq)
-
-
 ## Whether [param owner]'s script has its own version of one of [param hooks], which [param base] defines: the caller
 ## then asks that instead of this class.
 func replaced(owner: Object, base: Script, hooks: PackedStringArray) -> bool:
@@ -103,11 +81,6 @@ func library() -> Object:
 			_native = ClassDB.instantiate(NATIVE_CLASS)
 
 	return _native
-
-
-func _take_native(nat: Object) -> void:
-	native_fed += 1
-	_spawner.set_candidate_rows(nat.names(), nat.positions(), nat.loudness(), nat.faction())
 
 
 ## Where each of [param list]'s candidates is; a missing one is infinitely far, so it is never reached nor nearest.

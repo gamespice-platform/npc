@@ -3,6 +3,7 @@ extends "res://examples/selftest/path_worker_tests.gd"
 ## The batched native passes against the same work one NPC at a time: [method GSNpcSenses.update_targets] and
 ## [GSNpcSteering]. Only CI, which has no gs-sim, may waive the native half.
 
+const TURNS_CLASS := &"GSSimNpcTurns"
 const TURNING_BRAIN := "res://fixtures/turning_brain.gd"
 
 
@@ -254,8 +255,7 @@ func _test_turns() -> void:
 	var spawner := _spawner()
 	spawner.limits.sense_period_ticks = 3
 	spawner.limits.sense_quiet_mult = 2
-	var perception := GSNpcPerception.new(spawner)
-	var native: Object = perception._turns
+	var native: Object = ClassDB.instantiate(TURNS_CLASS) if ClassDB.class_exists(TURNS_CLASS) else null
 	var looks := 0
 	var differ := 0
 
@@ -278,7 +278,7 @@ func _test_turns() -> void:
 		looks += want.size()
 		differ += 0 if native.due(spawner._npcs, t, 3, 6) == want else 1
 
-	_check(_waived(GSNpcPerception.TURNS_CLASS) or (looks > 0 and differ == 0), "the library names the same NPCs",
+	_check(_waived(TURNS_CLASS) or (looks > 0 and differ == 0), "the library names the same NPCs",
 		"%d looks, %d ticks differ" % [looks, differ])
 	spawner.free()
 	_done()
@@ -382,7 +382,7 @@ func _reclaim_run() -> Array:
 			spawner.remove(npcs[3].instance_id))
 	spawner.set_candidates([_candidate(&"p", Vector3.ZERO)])
 	spawner._now = 100.0
-	spawner._perception.reclaim()
+	spawner._clock.reclaim(spawner)
 	var left: Array = []
 
 	for i in npcs.size():

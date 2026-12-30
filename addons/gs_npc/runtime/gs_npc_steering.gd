@@ -60,19 +60,8 @@ func settle(brain: GSNpcBrain) -> void:
 
 ## Moves every queued body, in the order the brains asked. An NPC that died since is left where it is.
 func flush() -> void:
-	_open = false
-
-	if _brains.is_empty():
-		return
-
 	if native != null:
-		native_steered += maxi(native.flush(_brains, _nodes, _targets, _speeds, _deltas), 0)
-
-	_brains.clear()
-	_nodes.clear()
-	_targets.clear()
-	_speeds.clear()
-	_deltas.clear()
+		native.flush_queue(self)
 
 
 func describe() -> Dictionary:  # perf-lint: allow untyped_array describe() is a plain Dictionary in every class

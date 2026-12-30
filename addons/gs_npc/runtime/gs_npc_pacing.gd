@@ -19,15 +19,9 @@ func _init(spawner: GSNpcSpawner) -> void:
 		push_error("gs-npc: gs-sim has no GSSimNpcPacing, so no NPC thinks")
 
 
-## Whether pacing is on (after the last [method sync]).
+## Whether pacing is on (as of the last tick).
 func active() -> bool:
 	return _turns != null and _turns.is_on()
-
-
-## Adopts the spawner's settings; between ticks only. Turning off hands every paced brain its counters back.
-func sync() -> void:
-	if _turns != null:
-		_turns.set_on(_spawner.pacing, _spawner._npcs)
 
 
 ## A spawned NPC, in the spawner's order (before its brain is attached).
@@ -53,10 +47,3 @@ func changed(npc: GSNpcInstance, retake: bool = false) -> void:
 func every(npc: GSNpcInstance, n: int) -> void:
 	if _turns != null:
 		_turns.every(npc, n)
-
-
-## One tick's thinking for every NPC, in the spawner's order. A brain that splits its think is put in [param split]
-## with its gather in [param gathered].
-func think(delta: float, split: Array, gathered: Array) -> void:
-	if _turns != null:
-		_turns.think(_spawner._npcs, delta, split, gathered)

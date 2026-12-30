@@ -142,6 +142,8 @@ var pacing: bool = false
 # for good (Godot 4.7). Their classes: GSNpcPathing, GSNpcPacing, GSNpcPerception, GSNpcSpawning, GSNpcProximity.
 var _pathing: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_pathing.gd").new(self)
 var _pacing: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_pacing.gd").new(self)
+## gs-sim's `GSSimNpcSpawnerTick`: the whole of [method tick].
+var _clock: RefCounted = GSNativeHooks.make(&"GSSimNpcSpawnerTick", "no NPC looks, thinks or moves")
 var _perception: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_perception.gd").new(self)
 var _spawning: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_spawning.gd").new(self)
 var _proximity: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_proximity.gd").new(self)
@@ -166,8 +168,6 @@ var _last_spawn: Dictionary = {}
 ## What the NPCs can perceive this tick. Rebuilt by the host; never cached across
 ## ticks, because a candidate list held across ticks is a list of where people were.
 var _candidates: Array = []
-var _split: Array[Variant] = []  ## This tick's split-think [GSNpcBrain]s, filled by gs-sim (untyped: a native call refuses a typed array).
-var _gathered: Array[Variant] = []  ## What each of [member _split] gathered.
 const _NO_IDS: Array[int] = []  ## No NPC ids. Read only.
 
 ## Candidate id -> position, for [method candidate_position]. Rebuilt with the list.
@@ -251,26 +251,20 @@ func path_toward(npc: GSNpcInstance, path: GSNpcPath, goal: Vector3) -> Vector3:
 ## Answers every repath queued this tick, on [member path_workers]; [method tick] calls it after
 ## the brains think. The paths get exactly what an inline search would have given them.
 func answer_paths() -> void:
-	_pathing.answer()
+	if _clock != null: _clock.answer(self)
 
 
 ## What the NPCs may perceive this tick. Called by the host before [method tick].
 ## Pushed, not pulled, which keeps GameSpice Combat and Net out: an id, a position, a faction and a loudness each.
 func set_candidates(candidates: Array) -> void:
-	_perception.rows = false
-	_candidates = candidates
-	_candidate_positions.clear()
-
-	for entry in candidates:
-		var cand := entry as GSNpcSenses.Candidate
-
-		if cand != null:
-			_candidate_positions[cand.id] = cand.position
+	if _clock != null:
+		_clock.take_list(self, candidates)
 
 
-## [method set_candidates] as columns, all of [param faction]: see [method GSNpcPerception.take_rows].
+## [method set_candidates] as columns, all of [param faction]: where each is and how loud.
+## Hand the same Array of StringNames while who is in it stays the same: the names are only read when they changed.
 func set_candidate_rows(names: Array, positions: PackedVector3Array, loudness: PackedFloat64Array, faction: StringName) -> void:  # perf-lint: allow untyped_array kept and compared by identity, as the native Array comes
-	_perception.take_rows(names, positions, loudness, faction)
+	if _clock != null: _clock.take_rows(self, names, positions, loudness, faction)
 
 
 ## Every candidate's position from the last [method set_candidates] (what a level-of-detail scheduler measures from).
@@ -296,29 +290,8 @@ func candidates() -> Array:
 ## Perception first so a brain thinks about this tick's world; reclaim last so an NPC that acquired
 ## a target this tick is not reclaimed for having had none.
 func tick(delta: float) -> void:
-	if not authoritative:
-		return
-
-	_now += delta
-	_ticks += 1
-
-	_perception.perceive()
-	_think(delta)
-	_perception.reclaim()
-
-
-func _think(delta: float) -> void:
-	_split.clear(); _gathered.clear()
-	_pacing.sync()
-	steering.begin()
-	_pacing.think(delta, _split, _gathered)
-
-	if not _split.is_empty():
-		_decide_and_apply(_split, _gathered)
-		_split.clear(); _gathered.clear()  # A removed NPC's brain is not kept until the next tick.
-
-	steering.flush()
-	answer_paths()
+	if _clock != null:
+		_clock.tick(self, delta)
 
 
 ## [param npc]'s brain set its think interval to [param every] outside its own think (a stagger); see

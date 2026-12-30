@@ -10,5 +10,6 @@ extends RefCounted
 # The nav script fallbacks were removed with no level bump: native_enabled, is_native, native_nav (builder), is_native (line), script_walk, is_native_index, use_native_search; gs-sim is required.
 # The senses and steering scripts went the same way: GSNpcSensesBatch, GSNpcSenses.rank, rank_many, rank_into, decide, native, native_verify, native_mismatches, GSNpcSteering.native_enabled, script_steered.
 # 21: GSNpcNavData.nearest_points (nearest_point for many places in one native query).
-const LEVEL := 21
+# 22: the spawner's tick, candidates, repath answers and reclaim sweep are gs-sim's GSSimNpcSpawnerTick (gs-sim API 381); GSNpcPerception.perceive, take_rows and reclaim, GSNpcPacing.sync and think, GSNpcPathing.answer and GSNpcPrey.first_far went with it.
+const LEVEL := 22
 const OLDEST := 1
