@@ -130,13 +130,11 @@ addons/gs_npc/runtime/gs_npc_pathing.gd::filter_for::hot_gdscript	8
 addons/gs_npc/runtime/gs_npc_pathing.gd::path_toward::hot_gdscript	27
 addons/gs_npc/runtime/gs_npc_perception.gd::candidates::hot_gdscript	7
 addons/gs_npc/runtime/gs_npc_perception.gd::position_of::hot_gdscript	5
-addons/gs_npc/runtime/gs_npc_prey.gd::_hit::hot_gdscript	2
-addons/gs_npc/runtime/gs_npc_prey.gd::_places::hot_gdscript	6
 addons/gs_npc/runtime/gs_npc_prey.gd::feed::hot_gdscript	3
 addons/gs_npc/runtime/gs_npc_prey.gd::feed_group::hot_gdscript	3
 addons/gs_npc/runtime/gs_npc_prey.gd::library::hot_gdscript	5
 addons/gs_npc/runtime/gs_npc_prey.gd::replaced::hot_gdscript	1
-addons/gs_npc/runtime/gs_npc_prey.gd::targets_within::hot_gdscript	13
+addons/gs_npc/runtime/gs_npc_prey.gd::targets_within::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_proximity.gd::native_counter::hot_gdscript	5
 addons/gs_npc/runtime/gs_npc_proximity.gd::npcs_near::hot_gdscript	7
 addons/gs_npc/runtime/gs_npc_senses.gd::add_sight_blocker::hot_gdscript	5

@@ -11,5 +11,6 @@ extends RefCounted
 # The senses and steering scripts went the same way: GSNpcSensesBatch, GSNpcSenses.rank, rank_many, rank_into, decide, native, native_verify, native_mismatches, GSNpcSteering.native_enabled, script_steered.
 # 21: GSNpcNavData.nearest_points (nearest_point for many places in one native query).
 # 22: the spawner's tick, candidates, repath answers and reclaim sweep are gs-sim's GSSimNpcSpawnerTick (gs-sim API 381); GSNpcPerception.perceive, take_rows and reclaim, GSNpcPacing.sync and think, GSNpcPathing.answer and GSNpcPrey.first_far went with it.
-const LEVEL := 22
+# 23: GSNpcPrey.targets_within is gs-sim's GSSimPrey.targets_within (gs-sim API 387).
+const LEVEL := 23
 const OLDEST := 1

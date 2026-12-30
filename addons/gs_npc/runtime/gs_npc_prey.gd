@@ -47,23 +47,7 @@ static func as_objects(list: Array) -> Array:  # perf-lint: allow untyped_array 
 ## The candidates an attack reaches, nearest first, as `{id, position, d}`: within [param radius] metres on the ground
 ## and [param height] up or down, and ahead by at least the cosine [param cone] when that is above -1.5.
 func targets_within(from: Vector3, forward: Vector3, radius: float, height: float, cone: float) -> Array:  # perf-lint: allow untyped_array the brains read plain Dictionaries
-	var out: Array = []  # perf-lint: allow all the caller keeps the list it asked for
-	var perception: GSNpcPerception = _spawner._perception
-	var by_rows := perception.rows
-	var list: Array = [] if by_rows else perception.candidates()  # perf-lint: allow all an attack asks, and only rows make an empty one
-	var positions := perception.packed.positions if by_rows else _places(list)
-	var nat := library()
-
-	if nat == null:
-		return out
-
-	var hits: PackedInt32Array = nat.within(positions, from, forward, radius, height, cone)
-	var away: PackedFloat64Array = nat.distances()
-
-	for k in hits.size():
-		out.append(_hit(perception, list, hits[k], positions[hits[k]], away[k]))
-
-	return out
+	return ClassDB.class_call_static(NATIVE_CLASS, &"targets_within", self, from, forward, radius, height, cone) if ClassDB.class_exists(NATIVE_CLASS) else []
 
 
 ## Whether [param owner]'s script has its own version of one of [param hooks], which [param base] defines: the caller
@@ -81,20 +65,3 @@ func library() -> Object:
 			_native = ClassDB.instantiate(NATIVE_CLASS)
 
 	return _native
-
-
-## Where each of [param list]'s candidates is; a missing one is infinitely far, so it is never reached nor nearest.
-func _places(list: Array) -> PackedVector3Array:  # perf-lint: allow untyped_array the spawner's list is a plain Array
-	var out := PackedVector3Array()
-	out.resize(list.size())
-
-	for i in list.size():
-		var cand := list[i] as GSNpcSenses.Candidate
-		out[i] = cand.position if cand != null else Vector3.INF
-
-	return out
-
-
-func _hit(perception: GSNpcPerception, list: Array, i: int, at: Vector3, d: float) -> Dictionary:  # perf-lint: allow untyped_array as in targets_within
-	var id: StringName = perception.packed.names[i] if perception.rows else (list[i] as GSNpcSenses.Candidate).id
-	return {"id": id, "position": at, "d": d}  # perf-lint: allow alloc one per target hit
