@@ -9,7 +9,7 @@ var _filter_class: GDScript = GSNpcNavFilter
 var _filters: Dictionary = {}
 ## The queued repaths, answered in gs-sim after the brains think, in the order asked: each one's path, query and goal at the same index.
 var _paths: Array[GSNpcPath] = []
-var _queries: Array[GSNpcNavGraph.PathQuery] = []
+var _queries: Array[RefCounted] = []
 var _goals := PackedVector3Array()
 var _pending: Dictionary = {}
 

@@ -248,17 +248,7 @@ class PathAnswer:
 ## One repath asked of [method find_paths]. The answer is written into [member points] and
 ## [member partial] on the calling thread.
 class PathQuery:
-	extends RefCounted
-	var from := Vector3.ZERO
-	var to := Vector3.ZERO
-	var filter: GSNpcNavFilter = null
-	var snap_radius := -1.0
-	var allow_partial := false
-	## Smoothed as [method find_smooth_path] does, to [member horizon] points.
-	var smooth := false
-	var horizon := 0
-	var points := PackedVector3Array()
-	var partial := false
+	extends GSSimNavPathQuery
 
 
 ## [method find_path] (or [method find_smooth_path]) for every query, [param workers] at a time on [GSParallel],
