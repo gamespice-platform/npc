@@ -2,7 +2,7 @@ class_name GSNpcNavNativeSearch
 extends RefCounted
 
 ## GameSpice Sim's copy of one filter's [AStar3D] ([code]GSSimNavSearch[/code]): [method AStar3D.get_id_path]'s answers (scores, heap, ties,
-## neighbour order) without the engine's linear open-list scan, most of a 12-16 ms path on a 600k point map. The [AStar3D] (the engine's C++) answers when the library did not load.
+## neighbour order) without the engine's linear open-list scan, most of a 12-16 ms path on a 600k point map.
 ## Kept as meta on its [AStar3D], so a rebuilt search drops it. Loaded on the main thread ([method prepare]), then read-only and shared by path workers.
 
 const NATIVE_CLASS := &"GSSimNavSearch"
@@ -31,13 +31,3 @@ static func id_path(astar: AStar3D, start: int, goal: int, allow_partial: bool) 
 			return sim.id_path(start, goal, allow_partial)
 
 	return astar.get_id_path(start, goal, allow_partial)
-
-
-## Keeps the native copy's weight in step after [param astar]'s changed (the graph's stall marks).
-static func sync_weight(astar: AStar3D, index: int) -> void:
-	if astar.has_meta(_META):
-		var sim: Variant = astar.get_meta(_META)
-
-		if sim is RefCounted:
-			sim.set_weight(index, astar.get_point_weight_scale(index))
-

@@ -25,5 +25,3 @@ addons/gs_npc/nav/gs_npc_nav_pieces.gd::groups_of::unported_gdscript	5
 addons/gs_npc/nav/gs_npc_nav_pieces.gd::of::unported_gdscript	12
 addons/gs_npc/nav/gs_npc_nav_pieces.gd::share::unported_gdscript	6
 addons/gs_npc/nav/gs_npc_nav_reach.gd::nearest::unported_gdscript	2
-addons/gs_npc/nav/gs_npc_nav_smooth.gd::leg_walkable::unported_gdscript	12
-addons/gs_npc/nav/gs_npc_nav_smooth.gd::smooth::unported_gdscript	18

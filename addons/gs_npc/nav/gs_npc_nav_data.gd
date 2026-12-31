@@ -166,7 +166,6 @@ func normalise_arrays() -> void:
 	GSSimNpcNavData.normalise(self)
 
 
-
 func connect_points(a: int, b: int) -> GSResult:
 	if a == b:
 		return GSResult.fail(GSError.CODE_INVALID, "A point cannot connect to itself.")
@@ -187,7 +186,6 @@ func connect_points(a: int, b: int) -> GSResult:
 ## (points dropped, edges dropped). Main thread only; run it before making a [GSNpcNavGraph].
 func prune(point_blocked: Callable, edge_blocked: Callable = Callable()) -> Vector2i:
 	return GSSimNpcNavData.prune(self, point_blocked, edge_blocked)
-
 
 
 ## Segments (two points each) of edges [method prune] cut, including those to a point it removed, in [member meta]
@@ -216,11 +214,9 @@ func nearest_point(p: Vector3, radius: float = -1.0) -> int:
 	return GSSimNpcNavData.nearest(self, p, radius)
 
 
-
 ## [method nearest_point] for each of [param places] in one query, leaving out those with no point near.
 func nearest_points(places: PackedVector3Array, radius: float = -1.0) -> PackedInt32Array:
 	return GSSimNpcNavData.nearest_each(self, places, radius)
-
 
 
 ## [method nearest_point], skipping every point [param accept] says no to. [param accept]
@@ -229,18 +225,15 @@ func nearest_point_where(p: Vector3, radius: float, accept: Callable) -> int:
 	return GSSimNpcNavData.nearest_where(self, p, radius, accept)
 
 
-
 ## Every point within [param radius] of [param p], by index, in no particular order.
 func points_within(p: Vector3, radius: float) -> PackedInt32Array:
 	return GSSimNpcNavData.within(self, p, radius)
-
 
 
 ## Builds the bucket index now if the points changed: queries from worker threads must find
 ## it built, because building it is a write.
 func build_index() -> void:
 	GSSimNpcNavData.ensure(self)
-
 
 
 ## Drops the bucket index, so the next query rebuilds it. For anything that edited
@@ -262,12 +255,9 @@ func is_navigable(p: Vector3, radius: float = -1.0) -> bool:
 	return GSSimNpcNavData.nearest(self, p, radius) >= 0
 
 
-
 ## The nearest navigable position to [param p], or [param p] when there is none.
 func snap(p: Vector3, radius: float = -1.0) -> Vector3:
 	return GSSimNpcNavData.snap(self, p, radius)
-
-
 
 
 func cover_count() -> int:
@@ -305,14 +295,12 @@ func best_cover(
 	return GSSimNpcNavData.best_cover(self, near, threat, max_distance, wanted, minimum_facing)
 
 
-
 ## The position of [method best_cover], or [param near] when there is none.
 func cover_position_from(
 	near: Vector3, threat: Vector3, max_distance: float = 20.0, wanted: int = Cover.IN_COVER
 ) -> Vector3:
 	var index := best_cover(near, threat, max_distance, wanted)
 	return cover_positions[index] if index >= 0 else near
-
 
 
 ## Whether [param current] still describes the geometry this was generated from.

@@ -34,19 +34,13 @@ func _check_deferred_paths(data: GSNpcNavData, queries: Array, threaded: bool) -
 			"" if threaded else " (no threads here: inline)"])
 
 
-## find_paths' shared state: a mark_bad reaches every native copy once.
+## find_paths' shared state: a mark_bad reaches the search every worker reads, once.
 func _check_copies(graph: GSNpcNavGraph, builder: GSNpcNavBuilder) -> void:
-	# A costed-up point after the copies exist: every engine (the original is also first in its
-	# copies list) carries the factor once, so worker 0 and worker 3 answer alike.
 	var bad := graph.mark_bad(Vector3(0, 0, 0), INF, 6.0, 3.0)
-	var scales: Array = []
-
-	# The unfiltered engines: weight 1 everywhere, so 6 after the mark.
-	for astar: AStar3D in (graph._copies[graph._native_key(null)] as Dictionary)["list"]:
-		scales.append(snappedf(astar.get_point_weight_scale(bad), 0.001))
-
-	_check(bad >= 0 and (scales.size() > 1 or GSParallel.resolve_workers(4) == 0) and scales.all(func(w: float) -> bool: return w == 6.0),
-		"mark_bad scales every native copy once, the original included", str(scales))
+	# The unfiltered engine: weight 1 everywhere, so 6 after the mark.
+	var astar: AStar3D = graph._native[graph._native_key(null)]
+	var scale := snappedf(astar.get_point_weight_scale(bad), 0.001) if bad >= 0 else 0.0
+	_check(scale == 6.0, "mark_bad scales the shared native search once", str(scale))
 
 	graph.expire_bad(INF)
 

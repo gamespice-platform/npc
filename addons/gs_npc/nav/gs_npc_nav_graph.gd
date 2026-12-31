@@ -31,52 +31,27 @@ var failures: int = 0
 ## One [AStar3D] per filter signature (see [method _native_for]), built on first use.
 var _native: Dictionary = {}
 
-## Filter signature -> {of, list}: the per-worker copies of [member _native] (see [method find_paths]).
-var _copies: Dictionary = {}
-const _NO_ENTRY: Dictionary = {}
-
-
 ## Point index -> [expires_at, factor]: places where a walker stalled, costed up for everybody until they expire.
 var _bad: Dictionary = {}
 
-# GSNpcNavLine and GSNpcNavSmooth by path, not name: both name this class back, and a script loop stays in memory for good
-# (Godot 4.7). Both load in static initialisers, on the main thread when this script loads: a script first loaded on a
+# GSNpcNavLine by path, not name: it names this class back, and a script loop stays in memory for good
+# (Godot 4.7). It loads in a static initialiser, on the main thread when this script loads: a script first loaded on a
 # WorkerThreadPool task (the first graph copy made by a nav job) left one object behind at exit.
 static var _line_script: Script = load("res://addons/gs_npc/nav/gs_npc_nav_line.gd")
-static var _smooth_script: Script = load("res://addons/gs_npc/nav/gs_npc_nav_smooth.gd")
 
-## Caches for [method can_walk_straight] and the cut edges.
+## The walker bound for [method can_walk_straight].
 var _line: RefCounted = _line_script.new()
-
-
-static func _smooth() -> Script:
-	return _smooth_script
 
 
 ## Makes arriving at the point nearest [param at] cost [param factor] times as much until [param until] (the caller's clock), so
 ## every later search goes round it when it can. Returns the point's index, or -1 when none is within [param radius].
 func mark_bad(at: Vector3, until: float, factor: float = 6.0, radius: float = 1.5) -> int:
-	if data == null:
-		return -1
-
-	var index := data.nearest_point(at, radius)
-
-	if index < 0:
-		return -1
-
-	var old := float((_bad[index] as Array)[1]) if _bad.has(index) else 1.0
-	_bad[index] = [until, factor]  # perf-lint: allow alloc once per marked point, not per tick
-	_apply_bad(index, old, factor)
-	return index
+	return GSSimNavSearch.mark_bad(self, at, until, factor, radius)
 
 
 ## Forgets the penalties that ran out by [param now].
 func expire_bad(now: float) -> void:
-	for index: int in _bad.keys():
-		if float((_bad[index] as Array)[0]) <= now:
-			var old := float((_bad[index] as Array)[1])
-			var _gone := _bad.erase(index)
-			_apply_bad(index, old, 1.0)
+	GSSimNavSearch.expire_bad(self, now)
 
 
 ## How many places are costed up right now.
@@ -84,28 +59,7 @@ func bad_count() -> int:
 	return _bad.size()
 
 
-# The cached searches carry the weight (each has its own filter's cost in it, so scale by the change).
-func _apply_bad(index: int, old: float, factor: float) -> void:
-	# By object: a copies list starts with the original, which _native holds too, and scaling it
-	# twice gave worker 0 the factor squared and the other workers the factor once.
-	var lists: Dictionary = {}  # perf-lint: allow alloc once per mark or expiry, not per tick
-
-	for key: String in _native:
-		lists[(_native[key] as AStar3D).get_instance_id()] = _native[key]
-
-	for key: String in _copies:
-		for astar: AStar3D in (_copies[key] as Dictionary)["list"]:
-			lists[astar.get_instance_id()] = astar
-
-	for astar: AStar3D in lists.values():
-		if astar.has_point(index):
-			astar.set_point_weight_scale(index, astar.get_point_weight_scale(index) / old * factor)
-			GSNpcNavNativeSearch.sync_weight(astar, index)
-
-
 func _init(p_data: GSNpcNavData = null) -> void:
-	# Loaded here, on the building thread, before any path worker smooths.
-	var _s := _smooth()
 	if p_data != null:
 		rebuild(p_data)
 
@@ -124,26 +78,7 @@ func rebuild(p_data: GSNpcNavData) -> GSResult:
 	if not valid.ok:
 		return valid.wrap("Navigation data is not usable.")
 
-	for i in data.points.size():
-		_adjacency[i] = PackedInt32Array()
-
-	var pairs := data.edges.size() / 2
-
-	for pair in pairs:
-		var a := data.edges[pair * 2]
-		var b := data.edges[pair * 2 + 1]
-
-				# Both directions: the edge list is undirected, and one direction gives an NPC that walks in and not out.
-				# Read, append, WRITE BACK: a PackedInt32Array is a value type, so `_adjacency[a]` is a copy and
-				# appending to it appends to nothing (every edge present, `find_path` empty for every pair).
-		var from_a: PackedInt32Array = _adjacency[a]
-		from_a.append(b)
-		_adjacency[a] = from_a
-
-		var from_b: PackedInt32Array = _adjacency[b]
-		from_b.append(a)
-		_adjacency[b] = from_b
-
+	GSSimNavSearch.index_edges(self)
 	_label_components()
 	return GSResult.success(self)
 
@@ -155,28 +90,7 @@ var _component: PackedInt32Array = PackedInt32Array()
 
 
 func _label_components() -> void:
-	_component = PackedInt32Array()
-	_component.resize(data.points.size())
-	_component.fill(-1)
-	var label := 0
-
-	for seed_index in data.points.size():
-		if _component[seed_index] >= 0:
-			continue
-
-		var stack := PackedInt32Array([seed_index])
-		_component[seed_index] = label
-
-		while not stack.is_empty():
-			var at := stack[stack.size() - 1]
-			stack.resize(stack.size() - 1)
-
-			for next in neighbours(at):
-				if _component[next] < 0:
-					_component[next] = label
-					stack.append(next)
-
-		label += 1
+	GSSimNavSearch.label_components(self)
 
 
 ## Whether [param b] can be reached from [param a]: the same connected piece of the graph.
@@ -190,10 +104,10 @@ func connected(a: int, b: int) -> bool:
 
 
 ## Which pieces of [member _component] a point of piece [param label] reaches, [param label] included, for
-## [method _nearest_in_component] and [method reaching]. Empty means "ask [method connected] point by point", which is what a
-## subclass gets until it overrides this beside its own [method connected] (one that answers per piece).
-func _pieces_reached(label: int) -> PackedInt32Array:
-	return PackedInt32Array([label]) if get_script() == GSNpcNavGraph else PackedInt32Array()  # perf-lint: allow alloc once per partial plan
+## [method _nearest_in_component] and [method reaching]. A hook: GameSpice Sim answers for a graph that overrides neither this
+## nor [method connected]. Empty means "ask [method connected] point by point", until a subclass overrides this beside it.
+func _pieces_reached(_label: int) -> PackedInt32Array:
+	return PackedInt32Array()
 
 
 ## For each of [param froms], 1 when it reaches ([method connected]) any of [param tos], else 0: one answer per piece of
@@ -226,23 +140,7 @@ func find_path(
 	snap_radius: float = -1.0,
 	allow_partial: bool = false
 ) -> PackedVector3Array:
-	var astar: AStar3D = _native_for(filter) if is_ready() else null
-	GSNpcNavNativeSearch.prepare(astar)
-	var answer := _plan(from, to, snap_radius, allow_partial, astar)
-	last_partial = answer.partial
-	searches += answer.searches
-	failures += answer.failures
-	return answer.points
-
-
-## One search's outcome: what [method find_path] returns and the counters it adds, kept apart
-## so a search on a worker writes nothing shared.
-class PathAnswer:
-	extends RefCounted
-	var points := PackedVector3Array()
-	var partial := false
-	var searches := 0
-	var failures := 0
+	return GSSimNavSearch.find_path(self, from, to, snap_radius, allow_partial)
 
 
 ## One repath asked of [method find_paths]. The answer is written into [member points] and
@@ -258,116 +156,6 @@ func find_paths(queries: Array, workers: int) -> void:
 	GSSimNavSearch.find_paths(self, queries, workers)
 
 
-## [method find_path]'s search, writing only the answer it returns, so a worker may run it.
-## [param astar] is this filter's native search (one thread at a time); null only on a graph that is not ready.
-func _plan(from: Vector3, to: Vector3, snap_radius: float, allow_partial: bool, astar: AStar3D) -> PathAnswer:
-	var answer := PathAnswer.new()
-
-	if not is_ready() or astar == null:
-		return answer
-
-	var start := _nearest_passable(from, snap_radius)
-	var goal := _nearest_passable(to, snap_radius)
-
-	if start < 0 or goal < 0:
-		return answer
-
-	answer.searches += 1
-	var out := answer.points
-
-	if start == goal:
-		out.append(from)
-		out.append(to)
-		answer.points = out
-		return answer
-
-	# A goal in another piece cannot be reached, and a search finds that out by visiting all the start reaches.
-	# A filter cuts pieces connected() cannot see: the native search's own pieces (a stand-in's unreachable post was 27 ms).
-	var pieces := GSNpcNavPieces.groups_of(astar, data.points.size()) if filter != null else null
-	if (filter == null and not _component.is_empty() and not connected(start, goal)) or (pieces != null and pieces.labels[start] != pieces.labels[goal]):
-		answer.failures += 1
-
-		if allow_partial:
-			_plan_partial(from, start, _nearest_in_component(start, to, pieces), snap_radius, astar, answer)
-		return answer
-
-	_find_native(from, to, start, goal, allow_partial, astar, answer)
-	return answer
-
-
-## [method _plan]'s partial answer for a goal in another piece: the path to [param nearest], the point of
-## [param start]'s piece nearest the goal, without the goal on its end.
-func _plan_partial(from: Vector3, start: int, nearest: int, snap_radius: float, astar: AStar3D, answer: PathAnswer) -> void:
-	if nearest == start:
-		return
-
-	# Partial again when a one-way link the pieces read both ways keeps [param nearest] out of reach.
-	var inner := _plan(from, data.points[nearest], snap_radius, true, astar)
-	answer.searches += inner.searches
-	answer.failures += inner.failures
-	answer.partial = true
-	var partial := inner.points
-
-	if partial.size() > 0 and not inner.partial:
-		partial.remove_at(partial.size() - 1)
-
-	answer.points = partial
-
-
-## [method _plan]'s search and assembly in [param astar]. [param start] and [param goal] are
-## already snapped, distinct and in one component (or a filter is set).
-func _find_native(from: Vector3, to: Vector3, start: int, goal: int, allow_partial: bool, astar: AStar3D, answer: PathAnswer) -> void:
-	var out := PackedVector3Array()
-	var chain := GSNpcNavNativeSearch.id_path(astar, start, goal, allow_partial)
-
-	if chain.is_empty() or chain[0] != start:
-		answer.failures += 1
-		return
-
-	if chain[chain.size() - 1] != goal:
-		# Short of the goal: the point nearest the goal it reached. A partial
-		# path is only handed out when asked for, and never with the goal on its end.
-		answer.failures += 1
-
-		if not allow_partial or chain.size() < 2:
-			return
-
-		answer.partial = true
-
-	out.append(from)
-
-	for i in chain:
-		out.append(data.points[i])
-
-	if not answer.partial:
-		out.append(to)
-
-	answer.points = out
-
-
-## [param count] native searches for [param with], each built exactly as [method _native_for]
-## builds it (a subclass's links included), so any of them answers as the cached one does.
-## Rebuilt when the cached one is (a subclass that adds links clears [member _native]).
-func _native_copies(with: GSNpcNavFilter, count: int) -> Array:
-	var original := _native_for(with)
-	var key := _native_key(with)
-	var entry: Dictionary = _copies.get(key, _NO_ENTRY)
-
-	if int(entry.get("of", 0)) != original.get_instance_id():
-		entry = {"of": original.get_instance_id(), "list": [original]}  # perf-lint: allow alloc once per new filter signature or rebuilt graph
-		_copies[key] = entry
-
-	var list: Array = entry["list"]
-
-	while list.size() < count:
-		_native.erase(key)
-		list.append(_native_for(with))
-		_native[key] = original
-
-	GSNpcNavPieces.share(original, list)
-	return list.slice(0, count)
-
-
 ## The [AStar3D] for [param with]: every point, its arrival weight, filtered points disabled.
 ## Kept per filter signature (flags, costs, graph size), not per object, because a spawner hands over
 ## a filter per kind and a game may build a fresh one each search.
@@ -376,28 +164,12 @@ func _native_for(with: GSNpcNavFilter) -> AStar3D:
 
 
 func _native_key(with: GSNpcNavFilter) -> String:
-	var key := "-" if with == null else "%d|%d|%s|%s" % [with.include_flags, with.exclude_flags, with.avoid_cost, with.area_costs]  # perf-lint: allow string_build a few per path batch (one per filter kind), never per NPC
-	return key + "|%d|%d" % [data.points.size(), data.edges.size()]  # perf-lint: allow string_build a few per path batch (one per filter kind), never per NPC
-
-
-## The nearest point this searcher is allowed to stand on.
-## Not [method GSNpcNavData.nearest_point]: an NPC that cannot crouch at a crouch tunnel's mouth
-## would snap onto a point it may not occupy and every path would fail at the first edge.
-func _nearest_passable(p: Vector3, radius: float) -> int:
-	if filter == null:
-		return data.nearest_point(p, radius)
-
-	return data.nearest_point_where(p, radius, _passes_index)
-
-
-func _passes_index(index: int) -> bool:
-	return filter.passes(data.area_of(index), data.flags_of(index))
+	return GSSimNavSearch.filter_key(self, with)
 
 
 ## Whether a path exists at all. Cheaper to ask than to walk the result away.
 func is_reachable(from: Vector3, to: Vector3, snap_radius: float = -1.0) -> bool:
 	return not find_path(from, to, snap_radius).is_empty()
-
 
 
 ## Widest a straight-line sample may sit from a point that is missing grid neighbours (beside an obstacle or an
@@ -408,20 +180,20 @@ var straight_width_ratio: float = 0.75:
 		if is_equal_approx(value, straight_width_ratio):
 			return
 		straight_width_ratio = value
-		_smooth().forget_legs(self)
+		GSSimNavSearch.forget_legs(self)
 
 
 ## Whether an NPC can walk straight from [param a] to [param b]. A point graph has no polygons to
 ## raycast, so the corridor is sampled; see [GSNpcNavLine].
 func can_walk_straight(a: Vector3, b: Vector3, corridor: float = -1.0) -> bool:
-	return _line.can_walk_straight(self, a, b, corridor)
+	return GSSimNavSearch.can_walk(self, a, b, corridor, 0.0, 0.0)
 
 
 ## [method can_walk_straight] (this class's, not a subclass's) on the centre line and on both flanks [param flank]
 ## metres to each side in the ground plane: a body, not a line. A leg under [param min_length] across tests the centre only.
-## One native call for all three when GameSpice Sim answers for this filter.
+## One native call for all three.
 func can_walk_flanked(a: Vector3, b: Vector3, corridor: float, flank: float, min_length: float) -> bool:
-	return _line.can_walk_flanked(self, a, b, corridor, flank, min_length)
+	return GSSimNavSearch.can_walk(self, a, b, corridor, flank, min_length)
 
 
 ## Points the straight-line walk at the native walker for the current filter ([param astar] its native search).
@@ -440,16 +212,13 @@ func _unbind_line() -> void:
 func smooth_path(
 	path: PackedVector3Array, corridor: float = -1.0, lookahead: int = 8, horizon: int = 0
 ) -> PackedVector3Array:
-	return _smooth().smooth_path(self, path, corridor, lookahead, horizon)
+	return GSSimNavSearch.smooth_path(self, path, corridor, lookahead, horizon)
 
 
 ## Whether [method smooth_path] remembers each leg's [method can_walk_straight] answer. A crowd
 ## chasing one target smooths the same legs over and over; a subclass whose answer changes without
 ## the graph or the filter changing must turn this off.
 var memo_legs: bool = true
-
-## Legs remembered per filter graph before the memo starts again, so it cannot grow without end.
-const LEG_MEMO_MAX := 40000
 
 
 ## [method find_path] with [method smooth_path] applied. What a follower wants.
@@ -460,10 +229,7 @@ func find_smooth_path(
 	allow_partial: bool = false,
 	horizon: int = 0
 ) -> PackedVector3Array:
-	var path := find_path(from, to, snap_radius, allow_partial)
-	if path.size() > 2:
-		return smooth_path(path, -1.0, 8, horizon)
-	return path
+	return GSSimNavSearch.find_smooth_path(self, from, to, snap_radius, allow_partial, horizon)
 
 
 func describe() -> Dictionary:

@@ -67,15 +67,3 @@ static func groups_of(astar: AStar3D, count: int) -> GSNpcNavPieces:
 	var out := grouped(of(astar, count))
 	astar.set_meta(&"gs_piece_groups", out)
 	return out
-
-
-## Hands [param original]'s pieces to its [param copies] (one per search worker) once it has them, rather than each
-## copy labelling its own: 255 ms on a big map.
-static func share(original: AStar3D, copies: Array) -> void:
-	if not original.has_meta(&"gs_piece_groups"):
-		return
-
-	for copy: AStar3D in copies:
-		if not copy.has_meta(&"gs_piece_groups"):
-			copy.set_meta(&"gs_pieces", original.get_meta(&"gs_pieces"))
-			copy.set_meta(&"gs_piece_groups", original.get_meta(&"gs_piece_groups"))

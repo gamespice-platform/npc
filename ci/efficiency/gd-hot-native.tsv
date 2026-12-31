@@ -31,7 +31,6 @@ addons/gs_npc/nav/gs_npc_nav_filter.gd::set_area_cost::hot_gdscript	10
 addons/gs_npc/nav/gs_npc_nav_filter.gd::walking_only::hot_gdscript	5
 addons/gs_npc/nav/gs_npc_nav_graph.gd::_apply_bad::hot_gdscript	10
 addons/gs_npc/nav/gs_npc_nav_graph.gd::_find_native::hot_gdscript	16
-addons/gs_npc/nav/gs_npc_nav_graph.gd::_native_copies::hot_gdscript	13
 addons/gs_npc/nav/gs_npc_nav_graph.gd::_native_for::hot_gdscript	22
 addons/gs_npc/nav/gs_npc_nav_graph.gd::_native_key::hot_gdscript	2
 addons/gs_npc/nav/gs_npc_nav_graph.gd::_nearest_in_component::hot_gdscript	1
