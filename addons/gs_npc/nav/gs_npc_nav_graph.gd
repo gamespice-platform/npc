@@ -265,63 +265,7 @@ class PathQuery:
 ## each worker on its own native search. Answers equal the one-at-a-time calls; 0 or no
 ## threads runs inline in order. Updates [member searches] and [member failures]; [member filter] is restored.
 func find_paths(queries: Array, workers: int) -> void:
-	if queries.is_empty():
-		return
-
-	if not is_ready():
-		for q: PathQuery in queries:
-			q.points = PackedVector3Array()
-			q.partial = false
-		return
-
-	data.build_index()
-	var n := GSParallel.resolve_workers(workers)
-	var groups: Array = []  # perf-lint: allow alloc once per path batch; tasks hold its groups until GSParallel returns
-	var group_of: Dictionary = {}  # perf-lint: allow alloc once per path batch
-
-	for q: PathQuery in queries:
-		var key: Variant = q.filter.get_instance_id() if q.filter != null else 0
-		if not group_of.has(key):
-			group_of[key] = groups.size()
-			groups.append([])  # perf-lint: allow alloc one per filter kind in the batch
-		(groups[group_of[key]] as Array).append(q)
-
-	var kept := filter
-
-	# Grouped by filter so [member filter] is fixed while tasks read it: snapping, smoothing and
-	# a subclass's [method neighbours] all ask it.
-	for group: Array in groups:
-		filter = (group[0] as PathQuery).filter
-		var engines: Array = _native_copies(filter, maxi(n, 1))
-		# Here, before the tasks start: the walker loads its snapshot on first use, which a worker may not.
-		_bind_line(engines[0])
-		GSNpcNavNativeSearch.prepare(engines[0], engines)
-		var chunks := mini(engines.size(), group.size())
-		var size := ceili(float(group.size()) / chunks)
-		# The leg memo is one dictionary, so only an inline run may write it.
-		var legs: Variant = _smooth().leg_memo(self, -1.0) if n <= 0 else null
-		var task := func(c: int) -> Array:
-			var out: Array = []  # perf-lint: allow alloc one per worker chunk; runs on worker threads
-			for i in range(c * size, mini(group.size(), (c + 1) * size)):
-				var q: PathQuery = group[i]
-				var a := _plan(q.from, q.to, q.snap_radius, q.allow_partial, engines[c])
-				if q.smooth and a.points.size() > 2:
-					a.points = _smooth().smooth(self, a.points, -1.0, 8, q.horizon, legs)
-				out.append(a)
-			return out
-		var slots := GSParallel.run(task, chunks, &"npc.paths", n)
-
-		for c in chunks:
-			var answers: Array = slots[c]
-			for k in answers.size():
-				var q: PathQuery = group[c * size + k]
-				var a: PathAnswer = answers[k]
-				q.points = a.points
-				q.partial = a.partial
-				searches += a.searches
-				failures += a.failures
-
-	filter = kept
+	GSSimNavSearch.find_paths(self, queries, workers)
 
 
 ## [method find_path]'s search, writing only the answer it returns, so a worker may run it.
