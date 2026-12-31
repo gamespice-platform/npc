@@ -163,15 +163,8 @@ func add_flags(index: int, point_flags: int) -> void:
 ## For a generator that appended to [member points] directly and for upgrading version 1;
 ## [method validate] calls it because a short array is not something a caller will notice.
 func normalise_arrays() -> void:
-	while areas.size() < points.size():
-		areas.append(AREA_GROUND)
-	while flags.size() < points.size():
-		flags.append(0)
+	GSSimNpcNavData.normalise(self)
 
-	if areas.size() > points.size():
-		areas.resize(points.size())
-	if flags.size() > points.size():
-		flags.resize(points.size())
 
 
 func connect_points(a: int, b: int) -> GSResult:
@@ -193,52 +186,8 @@ func connect_points(a: int, b: int) -> GSResult:
 ## [param point_blocked] and [param edge_blocked] cover hulls no builder box describes. Returns
 ## (points dropped, edges dropped). Main thread only; run it before making a [GSNpcNavGraph].
 func prune(point_blocked: Callable, edge_blocked: Callable = Callable()) -> Vector2i:
-	normalise_arrays()
-	var remap := PackedInt32Array()
-	remap.resize(points.size())
-	var kept := PackedVector3Array()
-	var kept_areas := PackedInt32Array()
-	var kept_flags := PackedInt32Array()
+	return GSSimNpcNavData.prune(self, point_blocked, edge_blocked)
 
-	for i in points.size():
-		if point_blocked.is_valid() and bool(point_blocked.call(points[i])):
-			remap[i] = -1
-			continue
-
-		remap[i] = kept.size()
-		kept.append(points[i])
-		kept_areas.append(areas[i])
-		kept_flags.append(flags[i])
-
-	var kept_edges := PackedInt32Array()
-	var cut := PackedVector3Array()
-
-	for k in range(0, edges.size(), 2):
-		var a := remap[edges[k]]
-		var b := remap[edges[k + 1]]
-
-		if a < 0 or b < 0:
-			if a >= 0 or b >= 0:
-				cut.append(points[edges[k]])
-				cut.append(points[edges[k + 1]])
-			continue
-
-		if edge_blocked.is_valid() and bool(edge_blocked.call(points[edges[k]], points[edges[k + 1]])):
-			cut.append(points[edges[k]])
-			cut.append(points[edges[k + 1]])
-			continue
-
-		kept_edges.append(a)
-		kept_edges.append(b)
-
-	var dropped := Vector2i(points.size() - kept.size(), (edges.size() - kept_edges.size()) / 2)
-	points = kept
-	areas = kept_areas
-	flags = kept_flags
-	edges = kept_edges
-	remember_cut_edges(cut)
-	invalidate_index()
-	return dropped
 
 
 ## Segments (two points each) of edges [method prune] cut, including those to a point it removed, in [member meta]
@@ -264,55 +213,34 @@ const CUT_KEY := "cut_edges"
 ## Through a bucket index, not a scan: every path request and walkability sample asks this. Ties
 ## go to the lowest index, so two machines never path differently depending on index layout.
 func nearest_point(p: Vector3, radius: float = -1.0) -> int:
-	return nearest_point_where(p, radius, Callable())
+	return GSSimNpcNavData.nearest(self, p, radius)
+
 
 
 ## [method nearest_point] for each of [param places] in one query, leaving out those with no point near.
 func nearest_points(places: PackedVector3Array, radius: float = -1.0) -> PackedInt32Array:
-	_ensure_index()
+	return GSSimNpcNavData.nearest_each(self, places, radius)
 
-	if _native_points == null:
-		return PackedInt32Array()
-
-	return _native_points.nearest_each(places, point_radius if radius < 0.0 else radius)
 
 
 ## [method nearest_point], skipping every point [param accept] says no to. [param accept]
 ## is `func(index: int) -> bool`; an invalid Callable accepts everything.
 func nearest_point_where(p: Vector3, radius: float, accept: Callable) -> int:
-	var limit := point_radius if radius < 0.0 else radius
+	return GSSimNpcNavData.nearest_where(self, p, radius, accept)
 
-	_ensure_index()
-
-	if _native_points == null:
-		return -1
-
-	if not accept.is_valid():
-		return _native_points.nearest(p, limit)
-
-	# Nearest first, ties by index: the first one accepted is the answer.
-	for i: int in _native_points.ranked(p, limit):
-		if bool(accept.call(i)):
-			return i
-
-	return -1
 
 
 ## Every point within [param radius] of [param p], by index, in no particular order.
 func points_within(p: Vector3, radius: float) -> PackedInt32Array:
-	_ensure_index()
+	return GSSimNpcNavData.within(self, p, radius)
 
-	if _native_points == null or radius < 0.0:
-		return PackedInt32Array()
-
-	# Capped: the cell range of a radius past this would overflow.
-	return _native_points.ranked(p, minf(radius, 1.0e9))
 
 
 ## Builds the bucket index now if the points changed: queries from worker threads must find
 ## it built, because building it is a write.
 func build_index() -> void:
-	_ensure_index()
+	GSSimNpcNavData.ensure(self)
+
 
 
 ## Drops the bucket index, so the next query rebuilds it. For anything that edited
@@ -328,35 +256,17 @@ func invalidate_index() -> void:
 var _native_points: Variant = null
 var _indexed_count: int = -1
 
-const NATIVE_POINTS := &"GSSimNavPoints"
-
-
-func _ensure_index() -> void:
-	if _indexed_count == points.size():
-		return
-
-	_native_points = null
-	_indexed_count = points.size()
-
-	if not ClassDB.class_exists(NATIVE_POINTS):
-		push_error("GSNpcNavData: point queries need GameSpice Sim (gs_sim), which is not loaded.")
-		return
-
-	var native: Object = ClassDB.instantiate(NATIVE_POINTS)
-
-	if bool(native.call(&"build", points, maxf(spacing() * 2.0, 1.0))):
-		_native_points = native
-
 
 ## Whether [param p] is close enough to the mesh for an NPC to stand there.
 func is_navigable(p: Vector3, radius: float = -1.0) -> bool:
-	return nearest_point(p, radius) >= 0
+	return GSSimNpcNavData.nearest(self, p, radius) >= 0
+
 
 
 ## The nearest navigable position to [param p], or [param p] when there is none.
 func snap(p: Vector3, radius: float = -1.0) -> Vector3:
-	var i := nearest_point(p, radius)
-	return points[i] if i >= 0 else p
+	return GSSimNpcNavData.snap(self, p, radius)
+
 
 
 
@@ -392,36 +302,8 @@ func best_cover(
 	wanted: int = Cover.IN_COVER,
 	minimum_facing: float = 0.25
 ) -> int:
-	var best := -1
-	var best_score := -INF
-	var max_sq := max_distance * max_distance
+	return GSSimNpcNavData.best_cover(self, near, threat, max_distance, wanted, minimum_facing)
 
-	for i in cover_positions.size():
-		if wanted != 0 and (cover_flags[i] & wanted) == 0:
-			continue
-
-		var to_spot_sq := cover_positions[i].distance_squared_to(near)
-		if to_spot_sq > max_sq:
-			continue
-
-		var to_threat := threat - cover_positions[i]
-		if to_threat.length_squared() <= 0.0001:
-			continue
-
-		var facing := cover_normals[i].dot(to_threat.normalized())
-		if facing < minimum_facing:
-			continue
-
-		# Distance in metres, facing in [-1, 1]. The weight is what decides between
-		# "close" and "well covered", and eight metres per unit of facing is the point
-		# at which walking further stops being worth better cover.
-		var score := facing * 8.0 - sqrt(to_spot_sq)
-
-		if score > best_score:
-			best_score = score
-			best = i
-
-	return best
 
 
 ## The position of [method best_cover], or [param near] when there is none.
@@ -456,11 +338,11 @@ func validate() -> GSResult:
 			"%d" % edges.size()
 		)
 
-	for i in edges.size():
-		if edges[i] < 0 or edges[i] >= points.size():
-			return GSResult.fail(
-				GSError.CODE_INVALID, "Edge index out of range.", "%d" % edges[i]
-			)
+	var bad := GSSimNpcNavData.bad_edge(self)
+	if bad >= 0:
+		return GSResult.fail(
+			GSError.CODE_INVALID, "Edge index out of range.", "%d" % edges[bad]
+		)
 
 	if source_digest == "":
 		return GSResult.fail(
