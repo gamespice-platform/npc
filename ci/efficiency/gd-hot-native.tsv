@@ -30,7 +30,6 @@ addons/gs_npc/nav/gs_npc_nav_filter.gd::passes::hot_gdscript	5
 addons/gs_npc/nav/gs_npc_nav_filter.gd::set_area_cost::hot_gdscript	10
 addons/gs_npc/nav/gs_npc_nav_filter.gd::walking_only::hot_gdscript	5
 addons/gs_npc/nav/gs_npc_nav_graph.gd::_native_for::hot_gdscript	22
-addons/gs_npc/nav/gs_npc_nav_graph.gd::_native_key::hot_gdscript	2
 addons/gs_npc/nav/gs_npc_nav_graph.gd::_nearest_in_component::hot_gdscript	1
 addons/gs_npc/nav/gs_npc_nav_graph.gd::_pieces_reached::hot_gdscript	1
 addons/gs_npc/nav/gs_npc_nav_graph.gd::_unbind_line::hot_gdscript	1
@@ -38,11 +37,9 @@ addons/gs_npc/nav/gs_npc_nav_graph.gd::bad_count::hot_gdscript	1
 addons/gs_npc/nav/gs_npc_nav_graph.gd::can_walk_flanked::hot_gdscript	1
 addons/gs_npc/nav/gs_npc_nav_graph.gd::can_walk_straight::hot_gdscript	1
 addons/gs_npc/nav/gs_npc_nav_graph.gd::connected::hot_gdscript	3
-addons/gs_npc/nav/gs_npc_nav_graph.gd::expire_bad::hot_gdscript	5
 addons/gs_npc/nav/gs_npc_nav_graph.gd::find_paths::hot_gdscript	46
 addons/gs_npc/nav/gs_npc_nav_graph.gd::is_reachable::hot_gdscript	1
 addons/gs_npc/nav/gs_npc_nav_graph.gd::is_ready::hot_gdscript	1
-addons/gs_npc/nav/gs_npc_nav_graph.gd::mark_bad::hot_gdscript	9
 addons/gs_npc/nav/gs_npc_nav_graph.gd::neighbours::hot_gdscript	2
 addons/gs_npc/nav/gs_npc_nav_graph.gd::reaching::hot_gdscript	1
 addons/gs_npc/nav/gs_npc_nav_graph.gd::rebuild::hot_gdscript	22
@@ -81,7 +78,6 @@ addons/gs_npc/runtime/gs_npc_drive.gd::feed::hot_gdscript	4
 addons/gs_npc/runtime/gs_npc_drive.gd::grab::hot_gdscript	5
 addons/gs_npc/runtime/gs_npc_drive.gd::release::hot_gdscript	5
 addons/gs_npc/runtime/gs_npc_limbs.gd::apply_mask::hot_gdscript	7
-addons/gs_npc/runtime/gs_npc_limbs.gd::hit::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_limbs.gd::hit_limb::hot_gdscript	8
 addons/gs_npc/runtime/gs_npc_limbs.gd::is_severed::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_limbs.gd::limb_names::hot_gdscript	1
@@ -123,7 +119,6 @@ addons/gs_npc/runtime/gs_npc_spawner.gd::has_nav::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::heal::hot_gdscript	6
 addons/gs_npc/runtime/gs_npc_spawner.gd::may_spawn::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::now::hot_gdscript	1
-addons/gs_npc/runtime/gs_npc_spawner.gd::npcs_near::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::owner_left::hot_gdscript	5
 addons/gs_npc/runtime/gs_npc_spawner.gd::pace_changed::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::pace_every::hot_gdscript	1
