@@ -5,6 +5,9 @@ extends RefCounted
 ## [method GSNpcBrain._npc_driven] instead of [method GSNpcBrain._npc_think]: the AI does not run
 ## and the game moves the body from this intent (plain numbers, any input codec). Server only.
 
+## gs-sim's `GSSimNpcDrive`, one for every drive; null without the library.
+static var _native: Object = GSNativeHooks.make(&"GSSimNpcDrive", "no player moves an NPC")
+
 ## Whether a player holds the body.
 var active: bool = false
 
@@ -49,17 +52,18 @@ func feed(p_move: Vector2, p_yaw: float, p_buttons: int) -> void:
 
 
 ## The buttons pressed since the last call, then forgotten: an edge, for a swing or a jump.
+# native-twin: GSSimNpcDrive.take_pressed
 func take_pressed() -> int:
-	var out := _pressed
-	_pressed = 0
-	return out
+	return _native.take_pressed(self) if _native != null else 0
 
 
 ## The world-space direction of [member move] for the holder's facing; zero when still.
+# native-twin: GSSimNpcDrive.direction
 func direction() -> Vector3:
-	return Basis(Vector3.UP, yaw) * Vector3(move.x, 0.0, -move.y)
+	return _native.direction(self) if _native != null else Vector3.ZERO
 
 
 ## [method direction] scaled to [param speed].
+# native-twin: GSSimNpcDrive.wish_velocity
 func wish_velocity(speed: float) -> Vector3:
-	return direction() * speed
+	return _native.wish_velocity(self, speed) if _native != null else Vector3.ZERO

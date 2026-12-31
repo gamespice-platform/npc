@@ -39,6 +39,8 @@ var _steer_slot := -1
 
 ## gs-sim's `GSSimNpcBrains`, one for every brain.
 static var _brains: Object = null
+## gs-sim's `GSSimNpcSteps`, which walks and turns every brain's body.
+static var _steps: Object = GSNativeHooks.make(&"GSSimNpcSteps", "no NPC walks")
 
 ## The counters a brain that keeps none of its own hands over: [since, owed, every]. Read only.
 const _PACE_START: Array = [0, 0.0, 1]
@@ -184,13 +186,9 @@ func _npc_unbound() -> void:
 
 ## A tuning number from the definition's [code]meta[/code], or [param fallback].
 ## Tuning lives in the catalogue so one script serves several entries and an operator can reach it.
+# native-twin: GSSimNpcSteps.tune
 func tune(key: StringName, fallback: float) -> float:
-	if npc == null or npc.def == null:
-		return fallback
-
-	var raw: Variant = npc.def.meta.get(String(key), null)
-
-	return float(raw) if raw is float or raw is int else fallback
+	return _steps.tune(self, key, fallback) if _steps != null else fallback
 
 
 func tune_string(key: StringName, fallback: String = "") -> String:
@@ -204,50 +202,27 @@ func tune_string(key: StringName, fallback: String = "") -> String:
 
 ## Where the committed target is, or [param fallback] when there is none.
 ## Asked of the director, not cached: a brain that cached a player's position would chase where they were.
+# native-twin: GSSimNpcSteps.target_position
 func target_position(fallback: Vector3 = Vector3.ZERO) -> Vector3:
-	if not _dir_candidates or npc == null or not npc.has_target():
-		return fallback
-
-	var found: Variant = director.candidate_position(npc.target_id)
-
-	return found if found is Vector3 else fallback
+	return _steps.target_position(self, fallback) if _steps != null else fallback
 
 
 ## Steers toward [param to], pathing around the level when there is navigation data.
 ## Falls back to steering straight at the goal when there is no path, on purpose: standing still
 ## because the generator missed a corner is a bug nobody can see the cause of.
+# native-twin: GSSimNpcSteps.steer_along_path
 func steer_along_path(to: Vector3, speed: float, delta: float) -> void:
-	if npc == null or not npc.is_alive():
-		return
-
-	var goal := to
-
-	if _dir_paths:
-		var found: Variant = director.path_toward(npc, path, to)
-
-		if found is Vector3:
-			goal = found
-
-	steer_toward(goal, speed, delta)
+	if _steps != null:
+		_steps.steer_along_path(self, to, speed, delta)
 
 
 ## Drives the body's horizontal velocity toward [param to] at [param speed].
 ## Works on a [CharacterBody3D], a [RigidBody3D] or a plain [Node3D]: the body is the definition's scene.
 ## The body moves after every brain has thought, unless the director's [member GSNpcSteering.enabled] is off.
+# native-twin: GSSimNpcSteps.steer_toward
 func steer_toward(to: Vector3, speed: float, delta: float) -> void:
-	if npc == null or not npc.is_alive():
-		return
-
-	_settle_steer()
-
-	if _steering == null or not _steering.add(self, to, speed, delta):
-		_steer_body(to, speed, delta)
-
-
-## A steer still queued goes first, so what comes after it in the same tick finds the body moved.
-func _settle_steer() -> void:
-	if _steer_slot >= 0:
-		_steering.settle(self)
+	if _steps != null:
+		_steps.steer_toward(self, to, speed, delta)
 
 
 ## The step itself, now: gs-sim moves the body and turns it. A brain with its own [method face] is asked for the turn.
@@ -258,23 +233,17 @@ func _steer_body(to: Vector3, speed: float, delta: float) -> void:
 
 
 ## Points the body along [param direction], horizontally.
-# native-twin: GSSimNpcSteer.face_body
+# native-twin: GSSimNpcSteps.face
 func face(direction: Vector3) -> void:
-	if npc == null or not npc.is_alive():
-		return
-	_settle_steer()
-	if GSNpcSteering.native != null:
-		GSNpcSteering.native.face_body(npc.node, direction)
+	if _steps != null:
+		_steps.face(self, direction)
 
 
 ## Stops the body dead, horizontally.
-# native-twin: GSSimNpcSteer.halt_body
+# native-twin: GSSimNpcSteps.halt
 func halt() -> void:
-	if npc == null or not npc.is_alive():
-		return
-	_settle_steer()
-	if GSNpcSteering.native != null:
-		GSNpcSteering.native.halt_body(npc.node)
+	if _steps != null:
+		_steps.halt(self)
 
 
 func describe() -> Dictionary:

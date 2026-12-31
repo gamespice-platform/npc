@@ -12,5 +12,6 @@ extends RefCounted
 # 21: GSNpcNavData.nearest_points (nearest_point for many places in one native query).
 # 22: the spawner's tick, candidates, repath answers and reclaim sweep are gs-sim's GSSimNpcSpawnerTick (gs-sim API 381); GSNpcPerception.perceive, take_rows and reclaim, GSNpcPacing.sync and think, GSNpcPathing.answer and GSNpcPrey.first_far went with it.
 # 23: GSNpcPrey.targets_within is gs-sim's GSSimPrey.targets_within (gs-sim API 387).
-const LEVEL := 23
+# 24: paths, steps, the drive and the net sync are gs-sim's GSSimNpcPaths, GSSimNpcSteps, GSSimNpcDrive and GSSimNpcSync (gs-sim API 417); GSNpcSteering.add and settle and GSNpcPathing.path_toward and filter_for went with them.
+const LEVEL := 24
 const OLDEST := 1

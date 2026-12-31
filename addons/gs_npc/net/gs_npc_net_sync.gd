@@ -5,6 +5,9 @@ extends RefCounted
 ## GameSpice Net is not imported (a script naming a missing class_name fails to parse): types are strings a bridge
 ## resolves with `GSNetVar.Type[spec.type]`. All interpolated, nothing predicted. Health is a percentage.
 
+## gs-sim's `GSSimNpcSync`, which reads and writes the replicated fields; null without the library.
+static var _native: Object = GSNativeHooks.make(&"GSSimNpcSync", "no NPC state is replicated")
+
 ## Health as 0-100. Seven bits, because a client only ever draws a bar with it.
 const HEALTH_BITS := 7
 
@@ -72,67 +75,39 @@ static func properties() -> Array[StringName]:
 
 ## Copies an NPC's state onto a replicating object.
 ## [param state] is the game's: GameSpice NPC does not know whether an NPC is mid-swing.
+# native-twin: GSSimNpcSync.pull
 static func pull(npc: GSNpcInstance, into: Object, state: int = State.IDLE) -> void:
-	if npc == null or into == null:
-		return
-
-	var position := npc.position()
-
-	into.set(&"net_x", position.x)  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
-	into.set(&"net_y", position.y)  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
-	into.set(&"net_z", position.z)  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
-	into.set(&"net_yaw", quantise_yaw(yaw_of(npc)))  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
-	into.set(&"net_health", quantise_health(npc))  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
-	into.set(&"net_state", clampi(state, 0, State.size() - 1))  # perf-lint: allow dynamic_call into is any replicating Object; set() skips a property it lacks
+	if _native != null:
+		_native.pull(npc, into, state)
 
 
 ## Writes replicated state onto a mirroring node. The client half of [method pull].
 ## Never call this on an NPC this peer is the authority for: writing a received position onto
 ## something simulated locally makes the measured correction the whole replay distance. Right on every client, wrong on the server.
+# native-twin: GSSimNpcSync.apply
 static func apply(node: Node3D, from: Object) -> void:
-	if node == null or from == null:
-		return
-
-	node.global_position = Vector3(
-		float(from.net_x),
-		float(from.net_y),
-		float(from.net_z)
-	)
-
-	node.rotation.y = dequantise_yaw(int(from.net_yaw))
+	if _native != null:
+		_native.apply(node, from)
 
 
 ## The NPC's facing as a yaw in radians, 0 to TAU.
+# native-twin: GSSimNpcSync.yaw_of
 static func yaw_of(npc: GSNpcInstance) -> float:
-	if npc == null or not npc.is_alive():
-		return 0.0
-
-	var facing := npc.facing()
-
-		# The node's own `rotation.y`, which [method apply] writes back. Facing is -Z, so a yaw of θ faces
-		# (-sin θ, 0, -cos θ) and θ is atan2 of the NEGATED facing; `atan2(facing.x, facing.z)` is half a turn out.
-	return fposmod(atan2(-facing.x, -facing.z), TAU)
+	return _native.yaw_of(npc) if _native != null else 0.0
 
 
+# native-twin: GSSimNpcSync.quantise_yaw
 static func quantise_yaw(yaw: float) -> int:
-	var steps := 1 << YAW_BITS
-
-		# `fposmod` before the multiply: a yaw of exactly TAU would quantise to `steps`, one past the
-		# field's largest value, which GameSpice Net's writer truncates to 0 and turns the body backwards once per turn.
-	return int(fposmod(yaw, TAU) / TAU * float(steps)) % steps
+	return _native.quantise_yaw(yaw) if _native != null else 0
 
 
+# native-twin: GSSimNpcSync.dequantise_yaw
 static func dequantise_yaw(value: int) -> float:
-	return float(value) / float(1 << YAW_BITS) * TAU
+	return _native.dequantise_yaw(value) if _native != null else 0.0
 
 
 ## Health as 0-100, rounded up so a live NPC never reads as 0.
 ## Up, not to nearest: a client drawing "0" over something still swinging at a player lies to them.
+# native-twin: GSSimNpcSync.quantise_health
 static func quantise_health(npc: GSNpcInstance) -> int:
-	if npc == null or npc.def == null or npc.def.max_health <= 0.0:
-		return 0
-
-	if npc.health <= 0.0:
-		return 0
-
-	return clampi(int(ceil(npc.health / npc.def.max_health * 100.0)), 1, 100)
+	return _native.quantise_health(npc) if _native != null else 0

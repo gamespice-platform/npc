@@ -140,7 +140,7 @@ var pacing: bool = false
 
 # The helpers by path, not by name: each names this class back, and a script loop stays in memory
 # for good (Godot 4.7). Their classes: GSNpcPathing, GSNpcPacing, GSNpcPerception, GSNpcSpawning, GSNpcProximity.
-var _pathing: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_pathing.gd").new(self)
+var _pathing: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_pathing.gd").new()
 var _pacing: RefCounted = load("res://addons/gs_npc/runtime/gs_npc_pacing.gd").new(self)
 ## gs-sim's `GSSimNpcSpawnerTick`: the whole of [method tick].
 var _clock: RefCounted = GSNativeHooks.make(&"GSSimNpcSpawnerTick", "no NPC looks, thinks or moves")
@@ -244,8 +244,9 @@ func has_nav() -> bool:
 ## The next point [param npc] should walk toward to reach [param goal].
 ## Called by [GSNpcBrain.steer_along_path]. Recomputes the path when drifted or expired, and returns
 ## the goal itself when there is no navigation, which is the documented fallback.
+# native-twin: GSSimNpcPaths.path_toward
 func path_toward(npc: GSNpcInstance, path: GSNpcPath, goal: Vector3) -> Vector3:
-	return _pathing.path_toward(npc, path, goal)
+	return GSNpcPath.native.path_toward(self, npc, path, goal) if GSNpcPath.native != null else goal
 
 
 ## Answers every repath queued this tick, on [member path_workers]; [method tick] calls it after

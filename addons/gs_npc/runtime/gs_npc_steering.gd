@@ -1,21 +1,18 @@
 class_name GSNpcSteering
 extends RefCounted
 ## A tick's [method GSNpcBrain.steer_toward] calls, moved together after every brain has thought, in one call to
-## gs-sim's `GSSimNpcSteer`. Same bodies, same order. A brain that overrides one of [constant HOOKS] moves itself.
+## gs-sim's `GSSimNpcSteer`. Same bodies, same order. A brain with its own `face` or `_steer_body` moves itself.
 ## A host that is not a [GSNpcSpawner] exposes one as `steering` and calls [method begin] and [method flush] itself.
 
 ## Off, a brain moves its body the moment it steers, one native call each. On, brains that think later in the tick
 ## still see it where it was, and a brain that reads its own position right after steering does too.
 var enabled: bool = true
 
-## Steers moved by the batched call, and singly ahead of it by [method settle].
+## Steers moved by the batched call, and singly ahead of it because the brain steered again.
 var native_steered: int = 0
 var settled: int = 0
 
 const NATIVE_CLASS := &"GSSimNpcSteer"
-## What the native call stands in for on a brain; a game's own version of one keeps that brain in script.
-const HOOKS: PackedStringArray = ["face", "_steer_body"]
-
 ## gs-sim's `GSSimNpcSteer`, made once for every brain; null without the library.
 static var native: Object = GSNativeHooks.make(NATIVE_CLASS, "no NPC moves")
 
@@ -25,40 +22,17 @@ var _nodes: Array = []  # perf-lint: allow untyped_array GSSimNpcSteer.steer_any
 var _targets := PackedVector3Array()
 var _speeds := PackedFloat64Array()
 var _deltas := PackedFloat64Array()
-## Brain script -> whether it overrides one of [constant HOOKS].
-var _scripted: Dictionary[Script, bool] = {}
 
 
 ## Starts collecting this tick's steers, when [member enabled].
+# native-twin: GSSimNpcSteer.open_queue
 func begin() -> void:
-	_open = enabled
-
-
-## Queues [param brain]'s step; false when the brain must move its body itself, now.
-func add(brain: GSNpcBrain, to: Vector3, speed: float, delta: float) -> bool:
-	if not _open or _in_script(brain):
-		return false
-
-	if not (brain.npc.node is Node3D or brain.npc.node is Node2D):
-		return false
-
-	brain._steer_slot = _brains.size()
-	_brains.append(brain)
-	_nodes.append(brain.npc.node)
-	_targets.append(to)
-	_speeds.append(speed)
-	_deltas.append(delta)
-	return true
-
-
-## Moves [param brain]'s queued step now, for a brain that turns, halts or steers again in the same tick.
-# native-twin: GSSimNpcSteer.settle
-func settle(brain: GSNpcBrain) -> void:
 	if native != null:
-		native.settle(self, brain)
+		native.open_queue(self)
 
 
 ## Moves every queued body, in the order the brains asked. An NPC that died since is left where it is.
+# native-twin: GSSimNpcSteer.flush_queue
 func flush() -> void:
 	if native != null:
 		native.flush_queue(self)
@@ -71,12 +45,3 @@ func describe() -> Dictionary:  # perf-lint: allow untyped_array describe() is a
 		"native_steered": native_steered,
 		"settled": settled,
 	}
-
-
-func _in_script(brain: GSNpcBrain) -> bool:
-	var script: Script = brain.get_script()
-
-	if not _scripted.has(script):
-		_scripted[script] = GSNativeHooks.overridden(brain, GSNpcBrain, HOOKS, "npc steering")
-
-	return _scripted[script]

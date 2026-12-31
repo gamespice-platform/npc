@@ -5,6 +5,9 @@ extends RefCounted
 ## Separate from [GSNpcNavGraph]: searching is rare and expensive, following is three subtractions per tick.
 ## Advancing is a horizontal distance test: a 3D test that works on the flat never fires on a ramp.
 
+## gs-sim's `GSSimNpcPaths`, one for every path; null without the library.
+static var native: Object = GSNativeHooks.make(&"GSSimNpcPaths", "no NPC follows a path")
+
 ## The world positions to walk, in order. First is where the path was requested from.
 var points: PackedVector3Array = PackedVector3Array()
 
@@ -35,39 +38,27 @@ var rough_until: float = -INF
 ## Drops the path and asks for the graph's own corners, unsmoothed, for [param seconds].
 ## For a follower stuck on a corner smoothing cut: a coarse graph says yes to a line that clips a door jamb.
 ## While rough, a waypoint counts as reached only within [constant ROUGH_ARRIVE] metres.
+# native-twin: GSSimNpcPaths.go_rough
 func go_rough(now: float, seconds: float = 4.0) -> void:
-	if _arrive_before < 0.0:
-		_arrive_before = arrive_radius
-	arrive_radius = minf(arrive_radius, ROUGH_ARRIVE)
-	rough_until = now + seconds
-	clear()
+	if native != null:
+		native.go_rough(self, now + seconds)
 
 
 ## Whether paths for this follower are unsmoothed at [param now]; puts the arrive radius back
 ## once they are not.
+# native-twin: GSSimNpcPaths.is_rough
 func is_rough(now: float) -> bool:
-	if now < rough_until:
-		return true
-
-	if _arrive_before >= 0.0:
-		arrive_radius = _arrive_before
-		_arrive_before = -1.0
-
-	return false
+	return native != null and native.is_rough(self, now)
 
 
 const ROUGH_ARRIVE := 0.5
 var _arrive_before: float = -1.0
 
 
+# native-twin: GSSimNpcPaths.set_points
 func set_points(p_points: PackedVector3Array, now: float, goal: Vector3) -> void:
-	points = p_points
-	index = 1 if p_points.size() > 1 else 0
-	computed_at = now
-	goal_at_compute = goal
-		# Cleared here, not by the caller: set_points is the only way new points arrive, and a
-		# surviving flag would describe the previous path.
-	partial = false
+	if native != null:
+		native.set_points(self, p_points, now, goal)
 
 
 func is_empty() -> bool:
@@ -84,35 +75,16 @@ func current(fallback: Vector3 = Vector3.ZERO) -> Vector3:
 
 
 ## Advances past any waypoint [param position] has reached. Returns the current one.
+# native-twin: GSSimNpcPaths.advance
 func advance(position: Vector3, fallback: Vector3 = Vector3.ZERO) -> Vector3:
-	while not is_finished():
-		var to_next := points[index] - position
-		to_next.y = 0.0
-
-		if to_next.length() > arrive_radius:
-			return points[index]
-
-		index += 1
-
-	return fallback
+	return native.advance(self, position, fallback) if native != null else fallback
 
 
 ## Whether this path should be recomputed.
 ## The interval catches a world that changed around a stationary goal, the drift a goal that ran.
+# native-twin: GSSimNpcPaths.needs_repath
 func needs_repath(now: float, goal: Vector3, interval: float, drift: float) -> bool:
-	if is_empty():
-		return true
-
-		# A partial path walked to its end finds the same partial path again, and searching for an
-		# unreachable goal is the costliest query: forty zombies at a shut gate asked it every tick.
-		# It waits for the interval or for the goal to move, like any other path.
-	if is_finished() and not partial:
-		return true
-
-	if interval > 0.0 and now - computed_at >= interval:
-		return true
-
-	return drift > 0.0 and goal.distance_to(goal_at_compute) > drift
+	return native != null and native.needs_repath(self, now, goal, interval, drift)
 
 
 ## How far is left to walk, following the waypoints rather than the straight line.
