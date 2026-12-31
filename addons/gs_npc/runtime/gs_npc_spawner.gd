@@ -396,53 +396,13 @@ func _refuse(owner_id: StringName, npc_id: StringName, reason: String) -> void:
 ## Handled here when GameSpice Combat is absent; a game with GameSpice Combat calls [method report_death] from its health
 ## component instead. Both end at the same [signal died], so scoring is written once.
 func damage(instance_id: int, amount: float, by: StringName = &"") -> float:
-	if not authoritative or amount <= 0.0:
-		return 0.0
-
-	var npc := get_npc(instance_id)
-
-	if npc == null or not npc.is_alive():
-		return 0.0
-
-	var before := npc.health
-	npc.health = maxf(npc.health - amount, 0.0)
-
-		# Being hurt is being engaged, from wherever: otherwise an NPC shot from beyond its sight range
-		# is a reclaim candidate while being killed.
-	npc.engaged_at = _now
-
-		# The brain is told before the signal, and at all: `GSNpcBrain._npc_damaged` was once declared and
-		# called by nothing, so NPCs never flinched, called for help or fled, with no error anywhere.
-	if npc.brain != null:
-		(npc.brain as GSNpcBrain).damaged(before - npc.health, by)
-
-	damaged.emit(npc, before - npc.health, by)
-
-	if npc.health <= 0.0:
-		report_death(instance_id, by)
-
-	return before - npc.health
+	return GSSimNpcSpawnerTick.damage(self, instance_id, amount, by)
 
 
 ## Declares an NPC dead. Called by [method damage], or by a game whose health is
 ## GameSpice Combat's.
 func report_death(instance_id: int, by: StringName = &"") -> bool:
-	var npc := get_npc(instance_id)
-
-	if npc == null or not npc.alive:
-		return false
-
-	npc.health = 0.0
-	kill_count += 1
-
-	# Announced while the node still exists, and the brain is told before anything
-	# else: dropping a loot bag needs a position, and after `remove` there is none.
-	if npc.brain != null:
-		(npc.brain as GSNpcBrain).died(by)
-
-	died.emit(npc, by)
-
-	return remove(instance_id, REASON_KILLED)
+	return GSSimNpcSpawnerTick.report_death(self, instance_id, by)
 
 
 ## Heals an NPC, never above its definition's maximum.
@@ -459,43 +419,7 @@ func heal(instance_id: int, amount: float) -> float:
 
 
 func remove(instance_id: int, reason: StringName = REASON_ADMIN) -> bool:
-	if not authoritative:
-		return false
-
-	var found: Variant = _npcs.get(instance_id)
-
-	if not (found is GSNpcInstance):
-		return false
-
-	var npc: GSNpcInstance = found
-
-	_npcs.erase(instance_id)
-	_pacing.removed(npc)
-
-	if _by_kind.has(npc.def.id):
-		var left := int(_by_kind[npc.def.id]) - 1
-
-		if left <= 0:
-			_by_kind.erase(npc.def.id)
-		else:
-			_by_kind[npc.def.id] = left
-
-	if _by_owner.has(npc.owner_id):
-		(_by_owner[npc.owner_id] as Array).erase(instance_id)
-
-		# Announced BEFORE the node is freed, so a listener holding a reference (netcode, a wave counter)
-		# lets go while it still exists.
-	removed.emit(npc, reason)
-
-		# Marked dead immediately, not at free: queue_free() is deferred, so `is_instance_valid` stays true
-		# and a reclaimed NPC would keep counting against the budget for the rest of the frame.
-	npc.alive = false
-	_unbind(npc)
-
-	if npc.node != null and is_instance_valid(npc.node):
-		npc.node.queue_free()
-
-	return true
+	return GSSimNpcSpawnerTick.remove(self, instance_id, reason)
 
 
 ## Breaks the NPC <-> brain cycle. See [method GSNpcBrain.unbind].
