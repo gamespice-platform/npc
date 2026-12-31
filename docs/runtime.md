@@ -147,7 +147,7 @@ So `GSNpcBrain.unbind()` clears `npc`, `director` and `path` after calling `_npc
 
 ## Definitions from profiles
 
-`GSNpcProfiles.make_set(game)` gives a `GSProfileSet` for kind `npc` (tiers `cfg/addons/gs-npc/npc`, `cfg/game/<game>/npc`, `cfg/server/addons/gs-npc/npc`, `cfg/server/game/<game>/npc`); `GSNpcProfiles.load_def(set, id)` returns a validated `GSNpcDef` (`GSNpcDef.from_profile`). The common keys are the schema (`GSNpcProfiles.schema()`, the same names as `to_dictionary()`); `weight` is `trivial` to `boss`; keys a brain reads go under `extra:` and arrive as `def.extra`; `menu:` holds `category`, `icon`, `sort`, `hidden`. `set.list_ids()` scans directories and opens no file; `GSNpcProfiles.menu_entries(set)` loads the ymls (never the scenes). Code- and dictionary-built definitions are unchanged. Call `set.clear_cache()` when done: a set and its cached profiles reference each other.
+`GSNpcProfiles.make_set(game)` gives a `GSProfileSet` for kind `npc` (tiers `cfg/addon/gs-npc/npc`, `cfg/game/<game>/npc`, `cfg/server/addon/gs-npc/npc`, `cfg/server/game/<game>/npc`); `GSNpcProfiles.load_def(set, id)` returns a validated `GSNpcDef` (`GSNpcDef.from_profile`). The common keys are the schema (`GSNpcProfiles.schema()`, the same names as `to_dictionary()`); `weight` is `trivial` to `boss`; keys a brain reads go under `extra:` and arrive as `def.extra`; `menu:` holds `category`, `icon`, `sort`, `hidden`. `set.list_ids()` scans directories and opens no file; `GSNpcProfiles.menu_entries(set)` loads the ymls (never the scenes). Code- and dictionary-built definitions are unchanged. Call `set.clear_cache()` when done: a set and its cached profiles reference each other.
 
 ## Gore: what is drawn, and how a client learns the level
 

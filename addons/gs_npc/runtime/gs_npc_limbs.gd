@@ -164,7 +164,7 @@ func is_lethal() -> bool:
 	return false
 
 
-## The limb definitions of [param def_id] from `cfg/addons/gs-npc/*.yml` (`limbs: {<def_id>: {<limb>: {...}}}`).
+## The limb definitions of [param def_id] from `cfg/addon/gs-npc/*.yml` (`limbs: {<def_id>: {<limb>: {...}}}`).
 ## Empty when none are configured, so a definition without limbs is simply not shootable apart.
 static func defs_from_config(def_id: StringName) -> Dictionary:
 	var res := GSAddonConfig.load_dir(CONFIG_ADDON)
