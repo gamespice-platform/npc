@@ -20,16 +20,10 @@ func _init(spawner: GSNpcSpawner) -> void:
 	_spawner = spawner
 
 
+# native-twin: GSSimNpcSpawnerTick.npcs_near
 func npcs_near(point: Vector3, radius: float) -> Array[GSNpcInstance]:
 	var out: Array[GSNpcInstance] = []  # perf-lint: allow alloc the caller keeps the list it asked for
-	var radius_sq := radius * radius
-
-	for id in _spawner._npcs:
-		var npc: GSNpcInstance = _spawner._npcs[id]
-
-		if npc.is_alive() and npc.position().distance_squared_to(point) <= radius_sq:
-			out.append(npc)
-
+	out.assign(GSSimNpcSpawnerTick.npcs_near(_spawner, point, radius))
 	return out
 
 

@@ -20,22 +20,9 @@ func _init(spawner: GSNpcSpawner) -> void:
 
 ## Where the candidate [param id] is, or [param fallback].
 func position_of(id: StringName, fallback: Vector3) -> Vector3:
-	if not rows:
-		var found: Variant = s._candidate_positions.get(id)
-		return found if found is Vector3 else fallback
+	return GSSimNpcSpawnerTick.candidate_at(self, id, fallback)
 
-	var at := packed.index_of(id)
-	return packed.positions[at] if at >= 0 else fallback
 
 ## The candidates as [GSNpcSenses.Candidate]s; rows are made into them once a tick, and only when asked.
 func candidates() -> Array:  # perf-lint: allow untyped_array the spawner's list is a plain Array
-	if rows and not _listed:
-		_listed = true
-		var made: Array = []  # perf-lint: allow all the spawner's list is a plain Array, made only when asked for
-
-		for i in packed.names.size():
-			made.append(GSNpcSenses.Candidate.new(packed.names[i], packed.positions[i], _faction, packed.loudness[i]))  # perf-lint: allow alloc only for a caller that wants objects
-
-		s._candidates = made
-
-	return s._candidates
+	return GSSimNpcSpawnerTick.candidates(self, GSNpcSenses.Candidate)

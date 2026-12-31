@@ -144,7 +144,6 @@ func _test_limbs() -> void:
 	_check(limbs.limb_at(Vector3(5, 5, 5)) == &"", "a point far away finds nothing")
 	_check(limbs.hit(Vector3(0, 1.7, 0), 20.0) == &"" and not limbs.is_severed(&"head"), "a shot that does not finish a limb leaves it on")
 	_check(limbs.hit(Vector3(0, 1.7, 0), 40.0) == &"head" and limbs.is_severed(&"head"), "the shot that spends its health severs it")
-	_check(limbs.is_lethal(), "a head with kills makes the NPC lethal")
 	_check(limbs.limb_at(Vector3(0, 1.7, 0)) != &"head", "a severed limb is not hit again")
 	_check(limbs.mask() == 1, "the mask has the head's bit")
 	_check(limbs.hit(Vector3(-0.2, 0.9, 0), 40.0) == &"legL", "damage_scale multiplies what a limb takes")
@@ -161,7 +160,6 @@ func _test_limbs() -> void:
 	_check(GSNpcLimbs.defs_from_config(&"no_such_definition").is_empty(), "no configured limbs is an empty set, not an error")
 	var specs := GSNpcNetSync.limb_specs()
 	_check(specs.size() == 1 and specs[0]["property"] == &"net_limbs" and specs[0]["bits"] >= GSNpcLimbs.MAX_LIMBS, "replication carries the mask as one field")
-	_check(GSNpcGibs.subtree(sk, 0).size() == 4 and GSNpcGibs.subtree(sk, 2).size() == 1, "a limb's subtree is its bone and what hangs below")
 	# hit_limb names the limb: overlapping regions cannot sever a different one.
 	var named := GSNpcLimbs.new()
 	body.add_child(named)

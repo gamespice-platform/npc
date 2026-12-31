@@ -22,7 +22,7 @@ addons/gs_npc/runtime/gs_npc_pathing.gd::<members>::untyped_array	2
 addons/gs_npc/runtime/gs_npc_senses.gd::<members>::untyped_array	2
 addons/gs_npc/runtime/gs_npc_senses.gd::describe::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::<members>::untyped_array	7
-addons/gs_npc/runtime/gs_npc_spawner.gd::_decide_and_apply::untyped_array	1
+addons/gs_npc/runtime/gs_npc_spawner.gd::_decide_all::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::candidate_positions::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::candidates::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::clear_all::untyped_array	1

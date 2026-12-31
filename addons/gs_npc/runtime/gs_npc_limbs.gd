@@ -89,7 +89,7 @@ func limb_at(world_point: Vector3) -> StringName:
 
 ## Hurts the limb at [param world_point]. Returns the limb it severed, or `&""` (nothing there, or it held).
 func hit(world_point: Vector3, damage: float, impulse: Vector3 = Vector3.ZERO) -> StringName:
-	return hit_limb(limb_at(world_point), world_point, damage, impulse)
+	return _picker.hit_at(self, world_point, damage, impulse) if _picker != null else &""
 
 
 ## Hurts the named limb: for a caller whose hitbox already says which limb it was (overlapping regions can
@@ -106,26 +106,12 @@ func sever(limb: StringName, world_point: Vector3, impulse: Vector3, silent := f
 
 ## Product of `slow` over the limbs that are gone: legs lost make a monster crawl. Never below 0.2.
 func speed_scale() -> float:
-	var s := 1.0
-	for k in _gone:
-		s *= float((defs[k] as Dictionary).get("slow", 1.0))  # perf-lint: allow dynamic_call cast to Dictionary, a typed builtin call
-	return maxf(s, 0.2)
+	return GSSimNpcLimbs.speed_scale(self)
 
 
 ## Product of `attack` over the lost limbs: an arm lost hits softer.
 func attack_scale() -> float:
-	var s := 1.0
-	for k in _gone:
-		s *= float((defs[k] as Dictionary).get("attack", 1.0))  # perf-lint: allow dynamic_call cast to Dictionary, a typed builtin call
-	return s
-
-
-## True when a gone limb has `kills: true` (a head): the brain or host ends the NPC through its own damage path.
-func is_lethal() -> bool:
-	for k in _gone:
-		if bool((defs[k] as Dictionary).get("kills", false)):  # perf-lint: allow dynamic_call cast to Dictionary, a typed builtin call
-			return true
-	return false
+	return GSSimNpcLimbs.attack_scale(self)
 
 
 ## The limb definitions of [param def_id] from `cfg/addon/gs-npc/*.yml` (`limbs: {<def_id>: {<limb>: {...}}}`).

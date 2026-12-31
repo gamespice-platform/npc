@@ -106,21 +106,14 @@ func clear_sight_blockers() -> void:
 ## Whether a sight line between two points passes through any live blocker.
 # native-twin: GSSimNpcSenses.blocked
 func sight_blocked(from: Vector3, to: Vector3) -> bool:
-	if _blockers.is_empty():
-		return false
-	var rows := packed_blockers()
-	return native != null and native.blocked(rows, now, from, to)  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
+	return native != null and native.blocked(self, from, to)  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
 
 
 ## Whether [param npc] can perceive [param cand] right now, ignoring commitment.
 ## Sight is range + cone + optional occlusion; hearing is range only, so there is no perfect blind spot behind.
 # native-twin: GSSimNpcSenses.perceives
 func perceives(npc: GSNpcInstance, cand: Candidate) -> bool:
-	if npc == null or cand == null or not npc.is_alive() or npc.def == null:
-		return false
-	if cand.faction == npc.def.faction:
-		return false
-	return native != null and native.perceives(self, npc, cand, now, packed_blockers())  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
+	return native != null and npc != null and cand != null and native.perceives(self, npc, cand)  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
 
 
 ## Picks or keeps a target for [param npc]. Returns its id, or empty for none.
@@ -130,25 +123,15 @@ func perceives(npc: GSNpcInstance, cand: Candidate) -> bool:
 func update_target(npc: GSNpcInstance, candidates: Array[Variant], now_arg: float,
 		candidate_cap: int = 32) -> StringName:
 	now = now_arg
-	return native.update_target(self, _packed, npc, candidates, now_arg, candidate_cap, packed_blockers()) if native != null else &""
+	return native.update_target(self, _packed, npc, candidates, now_arg, candidate_cap) if native != null else &""
 
 
 ## [method update_target] for each of [param npcs] in one gs-sim call: what a game that runs its own NPCs calls once a
 ## tick. The answers are on the NPCs. A subclass with an [method update_target] of its own is asked per NPC.
+# native-twin: GSSimNpcSenses.update_targets
 func update_targets(npcs: Array[GSNpcInstance], candidates: Array, now_arg: float, candidate_cap: int = 32) -> void:  # perf-lint: allow untyped_array the candidates are a plain Array in every senses call
-	if asks_per_npc():
-		for npc in npcs:
-			var _target := update_target(npc, candidates, now_arg, candidate_cap)
-		return
-
-	_packed.fill(candidates)
-	sense(npcs, _packed, candidates, now_arg, candidate_cap)
-
-
-## Whether this class decides one NPC at a time, by an [method update_target] of its own.
-# native-twin: GSSimNpcSenses.asks
-func asks_per_npc() -> bool:
-	return native != null and native.asks(self)
+	if native != null:
+		native.update_targets(self, npcs, _packed, candidates, now_arg, candidate_cap)
 
 
 ## Whether this class has a [method perceives] of its own, which gs-sim then asks with the candidate as an object.
@@ -164,7 +147,7 @@ func sees_per_npc() -> bool:
 func sense(due: Array[GSNpcInstance], packed: Packed, list: Array, now_arg: float, cap: int, emitter: Object = null) -> void:  # perf-lint: allow untyped_array the candidates are a plain Array in every senses call
 	now = now_arg
 	if native != null:
-		native.sense(self, due, packed, list, now_arg, cap, packed_blockers(), emitter)  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
+		native.sense(self, due, packed, list, now_arg, cap, emitter)  # perf-lint: allow dynamic_call GSSimNpcSenses, by name
 
 
 ## Candidates as packed arrays, built once a tick: what gs-sim ranks.
@@ -199,26 +182,6 @@ class Packed:
 ## How far [param npc] sees, after its [member GSNpcInstance.sight_scale].
 static func reach_of(npc: GSNpcInstance) -> float:
 	return npc.def.sight_range * maxf(npc.sight_scale, 0.0)
-
-
-## The live blockers as 5 floats each (centre xyz, radius, until), in [member _blockers] order; drops
-## the expired ones.
-func packed_blockers() -> PackedFloat64Array:
-	var out := PackedFloat64Array()
-
-	for i in range(_blockers.size() - 1, -1, -1):
-		if now >= _blockers[i]["until"]:
-			_blockers.remove_at(i)
-
-	for b: Dictionary in _blockers:
-		var c: Vector3 = b["center"]
-		out.append(c.x)
-		out.append(c.y)
-		out.append(c.z)
-		out.append(b["radius"])
-		out.append(b["until"])
-
-	return out
 
 
 func describe() -> Dictionary:

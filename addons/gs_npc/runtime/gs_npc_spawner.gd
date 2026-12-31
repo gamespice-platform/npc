@@ -168,7 +168,6 @@ var _last_spawn: Dictionary = {}
 ## What the NPCs can perceive this tick. Rebuilt by the host; never cached across
 ## ticks, because a candidate list held across ticks is a list of where people were.
 var _candidates: Array = []
-const _NO_IDS: Array[int] = []  ## No NPC ids. Read only.
 
 ## Candidate id -> position, for [method candidate_position]. Rebuilt with the list.
 var _candidate_positions: Dictionary = {}
@@ -311,21 +310,14 @@ func pacing_is_native() -> bool:
 	return _pacing.active()
 
 
-## Decide for every gathered brain (pooled when allowed and every brain is thread safe), then apply in gather order.
-func _decide_and_apply(split: Array, gathered: Array) -> void:
-	var pooled := split.all(func(b: GSNpcBrain) -> bool: return b.is_thread_safe())
-	var intents := GSParallel.run(
+## Every gathered brain's `_npc_decide`, on the workers when [param pooled]: its answers in gather order. Who may be
+## pooled and the applies after are gs-sim's (`GSSimNpcSpawnerTick`).
+func _decide_all(split: Array, gathered: Array, pooled: bool) -> Array:  # perf-lint: allow untyped_array the native Arrays come untyped
+	return GSParallel.run(
 		func(i: int) -> Variant: return (split[i] as GSNpcBrain)._npc_decide(gathered[i]),
 		split.size(), &"npc_think", effective_think_workers() if pooled else 0,
 		func(a: Variant, b: Variant) -> String: return "" if var_to_str(a) == var_to_str(b) else "%s vs %s" % [a, b]  # perf-lint: allow string_build GSParallel calls it only in verify mode
 	)
-
-	for i in split.size():
-		var brain: GSNpcBrain = split[i]
-
-		# An earlier apply may have killed this NPC (a blast); its intent is dropped, as a dead brain's think is.
-		if brain.npc != null and brain.npc.is_alive():
-			brain._npc_apply(intents[i])
 
 
 ## Spawns one NPC. Null on refusal, with [signal refused] emitted.
@@ -535,79 +527,28 @@ func get_npc(instance_id: int) -> GSNpcInstance:
 	return found if found is GSNpcInstance else null
 
 
-## The NPC a node belongs to, or null. For a shot that hit something.
-func npc_for_node(node: Node) -> GSNpcInstance:
-	if node == null:
-		return null
-
-	# Walks up, because a physics query hits a collider that may be a child of the
-	# NPC's own root — which is what a body with several shapes looks like.
-	var walk := node
-
-	while walk != null:
-		var found: Variant = _npcs.get(walk.get_instance_id())
-
-		if found is GSNpcInstance:
-			return found
-
-		walk = walk.get_parent()
-
-	return null
-
-
 func world_count() -> int:
 	return _npcs.size()
 
 
 func world_cost() -> int:
-	var total := 0
-
-	for id in _npcs:
-		total += (_npcs[id] as GSNpcInstance).def.cost
-
-	return total
+	return GSSimNpcSpawnerTick.world_cost(self)
 
 
 func count_of(npc_id: StringName) -> int:
 	return int(_by_kind.get(npc_id, 0))
 
 
-func count_in_faction(faction: StringName) -> int:
-	var total := 0
-
-	for id in _npcs:
-		if (_npcs[id] as GSNpcInstance).def.faction == faction:
-			total += 1
-
-	return total
-
-
 ## Every live NPC. A copy, because callers walk it to decide what to remove.
 func all_npcs() -> Array[GSNpcInstance]:
 	var out: Array[GSNpcInstance] = []  # perf-lint: allow alloc a copy by contract: callers remove while walking it
-
-	for id in _npcs:
-		var npc: GSNpcInstance = _npcs[id]
-
-		if npc.is_alive():
-			out.append(npc)
-
+	out.assign(GSSimNpcSpawnerTick.all_npcs(self))
 	return out
 
 
 func npcs_of(owner_id: StringName) -> Array[GSNpcInstance]:
 	var out: Array[GSNpcInstance] = []  # perf-lint: allow alloc a copy by contract: callers remove while walking it
-	var found: Variant = _by_owner.get(owner_id, _NO_IDS)
-
-	if not (found is Array):
-		return out
-
-	for id in (found as Array):
-		var npc: Variant = _npcs.get(int(id))
-
-		if npc is GSNpcInstance:
-			out.append(npc)
-
+	out.assign(GSSimNpcSpawnerTick.npcs_of(self, owner_id))
 	return out
 
 
