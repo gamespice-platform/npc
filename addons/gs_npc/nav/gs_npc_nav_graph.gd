@@ -372,39 +372,7 @@ func _native_copies(with: GSNpcNavFilter, count: int) -> Array:
 ## Kept per filter signature (flags, costs, graph size), not per object, because a spawner hands over
 ## a filter per kind and a game may build a fresh one each search.
 func _native_for(with: GSNpcNavFilter) -> AStar3D:
-	var key := _native_key(with)
-	var found: Variant = _native.get(key)
-
-	if found != null:
-		return found
-
-	var astar := AStar3D.new()
-	var n := data.points.size()
-	astar.reserve_space(n)
-
-	for i in n:
-		var weight := 1.0
-
-		if with != null:
-			weight = with.cost_multiplier(data.area_of(i), data.flags_of(i))
-
-		if _bad.has(i):
-			weight *= float((_bad[i] as Array)[1])
-
-		astar.add_point(i, data.points[i], weight)
-
-		if with != null and not with.passes(data.area_of(i), data.flags_of(i)):
-			astar.set_point_disabled(i, true)
-
-	# The adjacency's order, which is the edge list's: connecting in the edge list's order
-	# keeps equal-cost ties stable.
-	for i in n:
-		for next in neighbours(i):
-			if next > i:
-				astar.connect_points(i, next, true)
-
-	_native[key] = astar
-	return astar
+	return GSSimNavLine.build_graph(self, with)
 
 
 func _native_key(with: GSNpcNavFilter) -> String:
