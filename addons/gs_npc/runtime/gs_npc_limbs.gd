@@ -191,31 +191,4 @@ static func store_rest_points(path: String, points: Dictionary) -> void:
 ## Bone name to origin in the body's own space, at rest, read from the scene at [param path] once and kept.
 ## `"@bone"` keys map a bone to its parent's name.
 static func rest_points(path: String) -> Dictionary:
-	if _rest_cache.has(path):
-		return _rest_cache[path]
-	var out := {}  # perf-lint: allow alloc first read of a path only; later calls return the cache above
-	if path != "" and ResourceLoader.exists(path):
-		var packed: Variant = load(path)
-		if packed is PackedScene:
-			var root := (packed as PackedScene).instantiate()
-			var found := root.find_children("*", "Skeleton3D", true, false)  # perf-lint: allow node_lookup first read of a path only; later calls return the cache above
-			if not found.is_empty():
-				var sk := found[0] as Skeleton3D
-				var to_model := Transform3D.IDENTITY
-				var n: Node = sk
-				while n != null and n != root:
-					if n is Node3D:
-						to_model = (n as Node3D).transform * to_model
-					n = n.get_parent()
-				if root is Node3D:
-					to_model = (root as Node3D).transform * to_model
-				for i in sk.get_bone_count():
-					out[StringName(sk.get_bone_name(i))] = to_model * sk.get_bone_global_rest(i).origin  # perf-lint: allow alloc first read of a path only; later calls return the cache above
-					if sk.get_bone_parent(i) >= 0:
-						out["@" + sk.get_bone_name(i)] = StringName(sk.get_bone_name(sk.get_bone_parent(i)))  # perf-lint: allow all first read of a path only; later calls return the cache above
-			root.free()
-	# An empty answer may be a scene not mounted yet; only a read skeleton is kept.
-	if not out.is_empty():
-		_rest_cache[path] = out
-	return out
-
+	return GSSimNpcLimbs.rest_points(path)
