@@ -1,6 +1,6 @@
 [![NPC - GameSpice addon](https://raw.githubusercontent.com/gamespice-platform/npc/main/docs/banner.png)](https://moddingcommunity.com/a/31-gs-npc)
 
-Computer-controlled characters for a Godot 4 game. GameSpice NPC gives you a catalogue of NPC definitions, a population budget that keeps a server alive, perception that sticks to one target instead of flickering between two, and navigation generated from the constants a code-built map was drawn from. It needs only [GameSpice Core](https://github.com/gamespice-platform/core). Part of TMC's open source [**GameSpice**](https://gamespice.net) collection (MIT licence).
+Computer-controlled characters for a Godot 4.7+ game. GameSpice NPC gives you a catalogue of NPC definitions, a population budget that keeps a server alive, perception that sticks to one target instead of flickering between two, and navigation generated from the constants a code-built map was drawn from. It needs only [GameSpice Core](https://github.com/gamespice-platform/core). Part of TMC's open source [**GameSpice**](https://gamespice.net) collection (MIT licence).
 
 > A [GameSpice](https://gamespice.net) addon under MIT, built with Claude Code. The headless suite is `examples/npc_selftest.tscn`. The games in [Zee's Games](https://zeesgames.com) are built on the GameSpice addons and run on live servers, and the ones with bots or monsters use this for them.
 
