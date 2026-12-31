@@ -72,26 +72,13 @@ func is_severed(limb: StringName) -> bool:
 
 ## Bit `i` is set when the `i`th limb in config order is gone. Replicated as one small integer.
 func mask() -> int:
-	var m := 0
-	var i := 0
-	for k in defs:
-		if _gone.has(k):
-			m |= 1 << i
-		i += 1
-	return m
+	return GSSimNpcLimbs.mask(self)
 
 
 ## Client: brings the severed set to [param m]. Only ever severs (a limb never grows back). The limbs were
 ## lost before this machine saw them, so each shows a stump with no gib and no blood.
 func apply_mask(m: int) -> void:
-	# The drawn level, not the rule: a player's view_cap 0 sees no stumps either.
-	if GSNpcGore.drawn_level() < GSNpcGore.STUMPS:
-		return
-	var i := 0
-	for k in defs.keys():
-		if m & (1 << i) and not _gone.has(k):
-			sever(k, Vector3.INF, Vector3.ZERO, true)
-		i += 1
+	GSSimNpcLimbs.apply_mask(self, m)
 
 
 ## The nearest intact limb whose region contains [param world_point], or `&""`.
@@ -114,23 +101,7 @@ func hit_limb(k: StringName, world_point: Vector3, damage: float, impulse: Vecto
 ## Takes a limb off, whatever it has left. [param world_point] is where it was cut (`Vector3.INF` to use the
 ## joint). [param silent] shows only the stump (no gib, no blood), for a limb that was already gone.
 func sever(limb: StringName, world_point: Vector3, impulse: Vector3, silent := false) -> void:
-	if not defs.has(limb) or _gone.has(limb) or not GSNpcGore.dismember_enabled():
-		return
-	_gone[limb] = true
-	_health[limb] = 0.0
-	var d := defs[limb] as Dictionary
-	var at := world_point
-	if view != null and silent and _view_stumps:
-		at = view.stump_limb(limb, d)
-	elif view != null and _view_severs:
-		at = view.sever_limb(limb, d, impulse)
-	elif skeleton != null and model != null:
-		at = GSNpcGibs.sever(skeleton, model, "%s/%s" % [species, limb], limb, d, impulse, silent)  # perf-lint: allow string_build once per limb lost, the gib cache key
-	if not at.is_finite():
-		var host := get_parent() as Node3D
-		at = host.global_position if host != null and host.is_inside_tree() else Vector3.ZERO
-	GSLog.debug(CHANNEL, "limb severed", {"species": String(species), "limb": String(limb)})  # perf-lint: allow alloc once per limb lost
-	severed.emit(limb, {"point": at, "impulse": impulse, "def": d})  # perf-lint: allow alloc once per limb lost, the signal's payload
+	GSSimNpcLimbs.sever(self, limb, world_point, impulse, silent)
 
 
 ## Product of `slow` over the limbs that are gone: legs lost make a monster crawl. Never below 0.2.
