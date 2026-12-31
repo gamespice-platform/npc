@@ -108,14 +108,7 @@ func hit(world_point: Vector3, damage: float, impulse: Vector3 = Vector3.ZERO) -
 ## Hurts the named limb: for a caller whose hitbox already says which limb it was (overlapping regions can
 ## make [method limb_at] name another). Same return as [method hit].
 func hit_limb(k: StringName, world_point: Vector3, damage: float, impulse: Vector3 = Vector3.ZERO) -> StringName:
-	if k == &"" or not defs.has(k) or _gone.has(k) or damage <= 0.0 or not GSNpcGore.dismember_enabled():
-		return &""
-	var scale := float((defs[k] as Dictionary).get("damage_scale", 1.0)) / GSNpcGore.health_scale()  # perf-lint: allow dynamic_call cast to Dictionary, a typed builtin call
-	_health[k] = float(_health[k]) - damage * scale
-	if float(_health[k]) > 0.0:
-		return &""
-	sever(k, world_point, impulse)
-	return k
+	return GSSimNpcLimbs.hit_limb(self, k, world_point, damage, impulse)
 
 
 ## Takes a limb off, whatever it has left. [param world_point] is where it was cut (`Vector3.INF` to use the
