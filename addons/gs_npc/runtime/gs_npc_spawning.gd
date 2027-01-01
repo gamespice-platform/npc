@@ -14,6 +14,7 @@ func _init(spawner: GSNpcSpawner) -> void:
 
 
 ## Spawns one NPC. Null on refusal, with [signal refused] emitted.
+# hot-script: rules runs when an NPC spawns or a game asks for the list. Per-tick work here: WRITE IT IN RUST.
 func spawn(
 	npc_id: StringName,
 	at: Vector3,
@@ -26,6 +27,7 @@ func spawn(
 ## The same spawn, into a 2D world.
 ## The plane is XZ: `at` is `(x, y)` and becomes `(x, 0, y)` inside this addon. A 2D definition should
 ## set `line_of_sight` false: there is no 3D physics world to cast through.
+# hot-script: rules runs when an NPC spawns or a game asks for the list. Per-tick work here: WRITE IT IN RUST.
 func spawn_2d(
 	npc_id: StringName,
 	at: Vector2,
@@ -44,6 +46,7 @@ func seed_for(subject: int, from_game: bool = false) -> int:
 
 ## Spawns up to [param count] of one kind around [param at]. Returns what was made.
 ## Capped by [member GSNpcLimits.burst_cap] (0 = unlimited): a director asking for a wave versus a bug asking for ten thousand.
+# hot-script: rules runs when an NPC spawns or a game asks for the list. Per-tick work here: WRITE IT IN RUST.
 func spawn_group(
 	npc_id: StringName,
 	at: Vector3,

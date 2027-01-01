@@ -19,10 +19,12 @@ func _init(spawner: GSNpcSpawner) -> void:
 	prey = load("res://addons/gs_npc/runtime/gs_npc_prey.gd").new(spawner)
 
 ## Where the candidate [param id] is, or [param fallback].
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func position_of(id: StringName, fallback: Vector3) -> Vector3:
 	return GSSimNpcSpawnerTick.candidate_at(self, id, fallback)
 
 
 ## The candidates as [GSNpcSenses.Candidate]s; rows are made into them once a tick, and only when asked.
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func candidates() -> Array:  # perf-lint: allow untyped_array the spawner's list is a plain Array
 	return GSSimNpcSpawnerTick.candidates(self, GSNpcSenses.Candidate)

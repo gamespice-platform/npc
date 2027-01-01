@@ -88,6 +88,7 @@ func limb_at(world_point: Vector3) -> StringName:
 
 
 ## Hurts the limb at [param world_point]. Returns the limb it severed, or `&""` (nothing there, or it held).
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func hit(world_point: Vector3, damage: float, impulse: Vector3 = Vector3.ZERO) -> StringName:
 	return _picker.hit_at(self, world_point, damage, impulse) if _picker != null else &""
 
@@ -105,11 +106,13 @@ func sever(limb: StringName, world_point: Vector3, impulse: Vector3, silent := f
 
 
 ## Product of `slow` over the limbs that are gone: legs lost make a monster crawl. Never below 0.2.
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func speed_scale() -> float:
 	return GSSimNpcLimbs.speed_scale(self)
 
 
 ## Product of `attack` over the lost limbs: an arm lost hits softer.
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func attack_scale() -> float:
 	return GSSimNpcLimbs.attack_scale(self)
 

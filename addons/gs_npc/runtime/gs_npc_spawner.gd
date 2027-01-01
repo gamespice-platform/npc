@@ -324,6 +324,7 @@ func _decide_all(split: Array, gathered: Array, pooled: bool) -> Array:  # perf-
 
 
 ## Spawns one NPC. Null on refusal, with [signal refused] emitted.
+# hot-script: rules runs when an NPC spawns or a game asks for the list. Per-tick work here: WRITE IT IN RUST.
 func spawn(
 	npc_id: StringName,
 	at: Vector3,
@@ -336,6 +337,7 @@ func spawn(
 ## The same spawn, into a 2D world.
 ## The plane is XZ: `at` is `(x, y)` and becomes `(x, 0, y)` inside this addon. A 2D definition should
 ## set `line_of_sight` false: there is no 3D physics world to cast through.
+# hot-script: rules runs when an NPC spawns or a game asks for the list. Per-tick work here: WRITE IT IN RUST.
 func spawn_2d(
 	npc_id: StringName,
 	at: Vector2,
@@ -354,6 +356,7 @@ func seed_for(subject: int, from_game: bool = false) -> int:
 
 ## Spawns up to [param count] of one kind around [param at]. Returns what was made.
 ## Capped by [member GSNpcLimits.burst_cap] (0 = unlimited): a director asking for a wave versus a bug asking for ten thousand.
+# hot-script: rules runs when an NPC spawns or a game asks for the list. Per-tick work here: WRITE IT IN RUST.
 func spawn_group(
 	npc_id: StringName,
 	at: Vector3,
@@ -536,6 +539,7 @@ func world_count() -> int:
 	return _npcs.size()
 
 
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func world_cost() -> int:
 	return GSSimNpcSpawnerTick.world_cost(self)
 
@@ -545,12 +549,14 @@ func count_of(npc_id: StringName) -> int:
 
 
 ## Every live NPC. A copy, because callers walk it to decide what to remove.
+# hot-script: rules runs when an NPC spawns or a game asks for the list. Per-tick work here: WRITE IT IN RUST.
 func all_npcs() -> Array[GSNpcInstance]:
 	var out: Array[GSNpcInstance] = []  # perf-lint: allow alloc a copy by contract: callers remove while walking it
 	out.assign(GSSimNpcSpawnerTick.all_npcs(self))
 	return out
 
 
+# hot-script: rules runs when an NPC spawns or a game asks for the list. Per-tick work here: WRITE IT IN RUST.
 func npcs_of(owner_id: StringName) -> Array[GSNpcInstance]:
 	var out: Array[GSNpcInstance] = []  # perf-lint: allow alloc a copy by contract: callers remove while walking it
 	out.assign(GSSimNpcSpawnerTick.npcs_of(self, owner_id))
@@ -558,6 +564,7 @@ func npcs_of(owner_id: StringName) -> Array[GSNpcInstance]:
 
 
 ## Live NPCs within [param radius] of [param point]. For an explosion, or a director.
+# hot-script: rules runs when an NPC spawns or a game asks for the list. Per-tick work here: WRITE IT IN RUST.
 func npcs_near(point: Vector3, radius: float) -> Array[GSNpcInstance]:
 	return _proximity.npcs_near(point, radius)
 

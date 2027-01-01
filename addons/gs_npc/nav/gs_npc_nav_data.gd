@@ -210,6 +210,7 @@ const CUT_KEY := "cut_edges"
 ## The nearest walkable point to [param p], or -1 when none is within [param radius].
 ## Through a bucket index, not a scan: every path request and walkability sample asks this. Ties
 ## go to the lowest index, so two machines never path differently depending on index layout.
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func nearest_point(p: Vector3, radius: float = -1.0) -> int:
 	return GSSimNpcNavData.nearest(self, p, radius)
 
@@ -221,6 +222,7 @@ func nearest_points(places: PackedVector3Array, radius: float = -1.0) -> PackedI
 
 ## [method nearest_point], skipping every point [param accept] says no to. [param accept]
 ## is `func(index: int) -> bool`; an invalid Callable accepts everything.
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func nearest_point_where(p: Vector3, radius: float, accept: Callable) -> int:
 	return GSSimNpcNavData.nearest_where(self, p, radius, accept)
 

@@ -45,11 +45,13 @@ var _line: RefCounted = _line_script.new()
 
 ## Makes arriving at the point nearest [param at] cost [param factor] times as much until [param until] (the caller's clock), so
 ## every later search goes round it when it can. Returns the point's index, or -1 when none is within [param radius].
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func mark_bad(at: Vector3, until: float, factor: float = 6.0, radius: float = 1.5) -> int:
 	return GSSimNavSearch.mark_bad(self, at, until, factor, radius)
 
 
 ## Forgets the penalties that ran out by [param now].
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func expire_bad(now: float) -> void:
 	GSSimNavSearch.expire_bad(self, now)
 
@@ -134,6 +136,7 @@ func neighbours(index: int) -> PackedInt32Array:
 ## A path of world positions from [param from] to [param to], ends included.
 ## Empty when either end is off the graph or the goal is unreachable, which is not "stand still":
 ## fall back to steering straight at the target (it often stands where the generator put no point).
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func find_path(
 	from: Vector3,
 	to: Vector3,
@@ -163,6 +166,7 @@ func _native_for(with: GSNpcNavFilter) -> AStar3D:
 	return GSSimNavLine.build_graph(self, with)
 
 
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func _native_key(with: GSNpcNavFilter) -> String:
 	return GSSimNavSearch.filter_key(self, with)
 
@@ -209,6 +213,7 @@ func _unbind_line() -> void:
 
 ## Removes the corners a grid put in a path: from each kept waypoint, drop everything up to the furthest one
 ## reachable in a line. [param lookahead] bounds the tests; [param horizon] above 0 smooths only the first points.
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func smooth_path(
 	path: PackedVector3Array, corridor: float = -1.0, lookahead: int = 8, horizon: int = 0
 ) -> PackedVector3Array:
@@ -222,6 +227,7 @@ var memo_legs: bool = true
 
 
 ## [method find_path] with [method smooth_path] applied. What a follower wants.
+# hot-script: hook the native NPC tick does this itself; the script is for a game that overrides or calls it. Per-tick work here: WRITE IT IN RUST.
 func find_smooth_path(
 	from: Vector3,
 	to: Vector3,
