@@ -116,6 +116,7 @@ func _pace_give(_since: int, _owed: float, _every: int) -> void:
 
 
 ## Tells the spawner this brain now thinks every [param every] ticks (set outside its own think).
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func pace_every(every: int) -> void:
 	if npc != null and _dir_paces:
 		director.pace_every(npc, every)
@@ -190,6 +191,7 @@ func _npc_unbound() -> void:
 ## A tuning number from the definition's [code]meta[/code], or [param fallback].
 ## Tuning lives in the catalogue so one script serves several entries and an operator can reach it.
 # native-twin: GSSimNpcSteps.tune
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func tune(key: StringName, fallback: float) -> float:
 	return _steps.tune(self, key, fallback) if _steps != null else fallback
 
@@ -207,6 +209,7 @@ func tune_string(key: StringName, fallback: String = "") -> String:
 ## Where the committed target is, or [param fallback] when there is none.
 ## Asked of the director, not cached: a brain that cached a player's position would chase where they were.
 # native-twin: GSSimNpcSteps.target_position
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func target_position(fallback: Vector3 = Vector3.ZERO) -> Vector3:
 	return _steps.target_position(self, fallback) if _steps != null else fallback
 

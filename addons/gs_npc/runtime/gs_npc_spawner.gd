@@ -127,6 +127,7 @@ var deferred_paths: bool = false
 var think_workers: int = 0
 
 ## [member think_workers] when set, else [member GSNpcLimits.think_workers].
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func effective_think_workers() -> int:
 	if think_workers != 0 or limits == null:
 		return think_workers
@@ -296,6 +297,7 @@ func tick(delta: float) -> void:
 
 ## [param npc]'s brain set its think interval to [param every] outside its own think (a stagger); see
 ## [method GSNpcBrain.pace_every]. Nothing to do unless [member pacing] is on.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func pace_every(npc: GSNpcInstance, every: int) -> void:
 	_pacing.every(npc, every)
 
