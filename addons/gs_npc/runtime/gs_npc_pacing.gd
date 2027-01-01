@@ -38,12 +38,14 @@ func removed(npc: GSNpcInstance) -> void:
 
 ## [param npc]'s pacing may have changed: a brain attached, or a drive taken or let go. [param retake] reads the
 ## counters from the brain again even when it stays paced (a new brain).
+# hot-script: rules runs on an event: one native call on spawn, remove or attach. Per-tick work here: WRITE IT IN RUST.
 func changed(npc: GSNpcInstance, retake: bool = false) -> void:
 	if _turns != null:
 		_turns.changed(npc, retake)
 
 
 ## A brain set its `every` to [param n] outside its own think (a stagger).
+# hot-script: rules runs on an event: one native call on spawn, remove or attach. Per-tick work here: WRITE IT IN RUST.
 func every(npc: GSNpcInstance, n: int) -> void:
 	if _turns != null:
 		_turns.every(npc, n)

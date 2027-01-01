@@ -484,6 +484,7 @@ func warm() -> int:
 
 
 ## [param path] loaded once and held. See [method warm].
+# hot-script: rules runs on an event: spawn or remove. Per-tick work here: WRITE IT IN RUST.
 func _resource(path: String) -> Resource:
 	var found: Variant = _held.get(path)
 

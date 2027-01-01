@@ -127,12 +127,14 @@ func is_thread_safe() -> bool:
 
 
 ## Main thread: read nodes, rays and the world into plain data (numbers, vectors, arrays). Nothing else reads the world.
+# hot-script: hook a game may override it. Per-tick work here: WRITE IT IN RUST.
 func _npc_gather(_delta: float) -> Variant:
 	return null
 
 
 ## Pure: a function of [param data] and the brain's own fields, with no node, physics, GSLog, signal or shared-RNG access.
 ## Returns the intent as plain data, and changes nothing.
+# hot-script: hook a game may override it. Per-tick work here: WRITE IT IN RUST.
 func _npc_decide(_data: Variant) -> Variant:
 	return null
 

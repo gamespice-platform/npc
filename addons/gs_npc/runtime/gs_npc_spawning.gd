@@ -130,6 +130,7 @@ func place(at: Vector3) -> GSResult:
 
 ## Builds and attaches the brain named by the definition.
 ## Loaded by path, as in [GSNpcBrain]: a class_name cannot be resolved inside a mounted pack.
+# hot-script: rules runs on an event: once per spawn. Per-tick work here: WRITE IT IN RUST.
 func attach_brain(npc: GSNpcInstance) -> GSResult:
 	if npc == null or npc.def == null:
 		return GSResult.fail(GSError.CODE_INVALID, "No NPC to give a brain to.")
