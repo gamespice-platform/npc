@@ -122,6 +122,7 @@ func pace_every(every: int) -> void:
 
 
 ## Whether [method _npc_decide] is pure enough for a worker thread. Opt-in: a wrong answer here is wrong data, not a crash.
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func is_thread_safe() -> bool:
 	return false
 
@@ -193,6 +194,7 @@ func tune(key: StringName, fallback: float) -> float:
 	return _steps.tune(self, key, fallback) if _steps != null else fallback
 
 
+# hot-script: rules set up once per brain. Per-tick work here: WRITE IT IN RUST.
 func tune_string(key: StringName, fallback: String = "") -> String:
 	if npc == null or npc.def == null:
 		return fallback

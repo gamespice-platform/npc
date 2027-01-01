@@ -312,6 +312,7 @@ func pacing_is_native() -> bool:
 
 ## Every gathered brain's `_npc_decide`, on the workers when [param pooled]: its answers in gather order. Who may be
 ## pooled and the applies after are gs-sim's (`GSSimNpcSpawnerTick`).
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func _decide_all(split: Array, gathered: Array, pooled: bool) -> Array:  # perf-lint: allow untyped_array the native Arrays come untyped
 	return GSParallel.run(
 		func(i: int) -> Variant: return (split[i] as GSNpcBrain)._npc_decide(gathered[i]),
@@ -375,6 +376,7 @@ func place(at: Vector3) -> GSResult:
 
 ## Builds and attaches the brain named by the definition.
 ## Loaded by path, as in [GSNpcBrain]: a class_name cannot be resolved inside a mounted pack.
+# hot-script: rules runs on a spawn. Per-tick work here: WRITE IT IN RUST.
 func attach_brain(npc: GSNpcInstance) -> GSResult:
 	return _spawning.attach_brain(npc)
 
