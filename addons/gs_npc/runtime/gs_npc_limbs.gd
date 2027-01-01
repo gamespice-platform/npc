@@ -122,7 +122,7 @@ func attack_scale() -> float:
 static func defs_from_config(def_id: StringName) -> Dictionary:
 	var res := GSAddonConfig.load_dir(CONFIG_ADDON)
 	if not res.ok:
-		GSLog.warn(CHANNEL, "limb config unreadable", {"error": res.message})
+		GSLog.warn(CHANNEL, "limb config unreadable", {"error": res.error.message})
 		return {}
 	var v: Variant = GSAddonConfig.get_value(res.value, "limbs.%s" % def_id, {})
 	return v if v is Dictionary else {}
