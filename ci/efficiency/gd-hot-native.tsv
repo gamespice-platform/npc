@@ -62,8 +62,6 @@ addons/gs_npc/nav/gs_npc_path.gd::is_empty::hot_gdscript	1
 addons/gs_npc/nav/gs_npc_path.gd::is_finished::hot_gdscript	1
 addons/gs_npc/nav/gs_npc_path.gd::reaches_goal::hot_gdscript	1
 addons/gs_npc/nav/gs_npc_path.gd::remaining_length::hot_gdscript	6
-addons/gs_npc/runtime/gs_npc_brain.gd::_npc_decide::hot_gdscript	1
-addons/gs_npc/runtime/gs_npc_brain.gd::_npc_gather::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_brain.gd::_pace_take::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_brain.gd::damaged::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_brain.gd::died::hot_gdscript	1
@@ -87,8 +85,6 @@ addons/gs_npc/runtime/gs_npc_limbs.gd::sever::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_limbs.gd::store_rest_points::hot_gdscript	2
 addons/gs_npc/runtime/gs_npc_pacing.gd::active::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_pacing.gd::added::hot_gdscript	2
-addons/gs_npc/runtime/gs_npc_pacing.gd::changed::hot_gdscript	2
-addons/gs_npc/runtime/gs_npc_pacing.gd::every::hot_gdscript	2
 addons/gs_npc/runtime/gs_npc_pacing.gd::removed::hot_gdscript	2
 addons/gs_npc/runtime/gs_npc_prey.gd::feed::hot_gdscript	3
 addons/gs_npc/runtime/gs_npc_prey.gd::feed_group::hot_gdscript	3
@@ -103,7 +99,6 @@ addons/gs_npc/runtime/gs_npc_senses.gd::reach_of::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_senses.gd::remove_sight_blocker::hot_gdscript	4
 addons/gs_npc/runtime/gs_npc_spawner.gd::_refuse::hot_gdscript	2
 addons/gs_npc/runtime/gs_npc_spawner.gd::_resolve_world::hot_gdscript	9
-addons/gs_npc/runtime/gs_npc_spawner.gd::_resource::hot_gdscript	7
 addons/gs_npc/runtime/gs_npc_spawner.gd::_unbind::hot_gdscript	5
 addons/gs_npc/runtime/gs_npc_spawner.gd::answer_paths::hot_gdscript	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::candidate_count::hot_gdscript	1
