@@ -5,6 +5,6 @@ extends "res://fixtures/walker_brain.gd"
 var faces: int = 0
 
 
-func face(direction: Vector3) -> void:
+func face(direction: Vector3) -> void:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	faces += 1
 	super(direction)

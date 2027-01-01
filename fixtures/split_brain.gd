@@ -9,7 +9,7 @@ var ticks: int = 0
 var history: int = 17
 
 
-func splits_think() -> bool:
+func splits_think() -> bool:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	return true
 
 

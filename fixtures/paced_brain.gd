@@ -10,11 +10,11 @@ var _every: int = 1
 var thoughts: int = 0
 
 
-func paces() -> bool:
+func paces() -> bool:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	return true
 
 
-func _npc_think(delta: float) -> void:
+func _npc_think(delta: float) -> void:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	_since_thought += 1
 	_owed_delta += delta
 
@@ -28,7 +28,7 @@ func _npc_think(delta: float) -> void:
 	_every = _think_every()
 
 
-func think_paced(owed: float) -> int:
+func think_paced(owed: float) -> int:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	age += owed
 	_think_now(owed)
 	_every = _think_every()
@@ -45,21 +45,21 @@ func _pace_give(since: int, owed: float, every: int) -> void:
 	_every = every
 
 
-func _npc_driven(delta: float) -> void:
+func _npc_driven(delta: float) -> void:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	_log(["driven", npc.seed, director.now(), delta])
 
 
 ## Called by another brain mid-tick: thinks every tick for a while.
-func stagger() -> void:
+func stagger() -> void:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	_every = 1
 	pace_every(1)
 
 
-func _think_every() -> int:
+func _think_every() -> int:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	return 1 + absi(hash([npc.seed, thoughts])) % 6
 
 
-func _think_now(delta: float) -> void:
+func _think_now(delta: float) -> void:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	thoughts += 1
 	_log(["think", npc.seed, director.now(), delta])
 	var roll := absi(hash([npc.seed, thoughts, 7])) % 40
@@ -105,7 +105,7 @@ func _think_now(delta: float) -> void:
 				_log(["self-drive", npc.seed])
 
 
-func _log(entry: Array) -> void:
+func _log(entry: Array) -> void:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	var into: Array = director.get_meta(&"pace_log", [])
 	into.append(entry)
 	director.set_meta(&"pace_log", into)
