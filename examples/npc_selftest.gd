@@ -5,7 +5,7 @@ extends "res://examples/selftest/nav_edit_tests.gd"
 ## a graph that joins a walkway to the floor below, a reclaim that deletes what is chasing someone. Real nodes, real tree.
 
 
-const CHECKS := 243 + 23 + 15 + 6 + 3 + 4 + 4 + 3 + 13 + 4 + 2 + 11 + 3 + 3 + 3 + 2 + 3 + 2 + 3 + 2 + 11 + 4 + 2 + 2 + 8 + 5 + 8 + 2 + 4 + 1 + 1 + 5 + 6 + 2 + 45 + 3 + 3 + 4 + 2 + 3 + 4 + 3 + 5 + 5 + 9 + 14 + 1 + 12 - 56 - 13  # twin-only checks in sections that stayed
+const CHECKS := 243 + 23 + 15 + 6 + 3 + 4 + 4 + 3 + 13 + 4 + 2 + 11 + 3 + 3 + 3 + 2 + 3 + 2 + 3 + 2 + 11 + 4 + 2 + 2 + 8 + 5 + 8 + 2 + 4 + 1 + 1 + 5 + 6 + 2 + 45 + 3 + 3 + 4 + 2 + 3 + 4 + 3 + 5 + 5 + 9 + 14 + 1 + 12 - 56 - 13 - 2  # twin-only checks in sections that stayed, and two of removed helpers
 
 ## Sections entered against sections that ran to their last line. A runtime error inside a section aborts that
 ## function and nothing says so; a section that bailed early after a failed guard counts as unfinished on purpose.
