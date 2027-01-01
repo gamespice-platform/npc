@@ -3,10 +3,9 @@
 addons/gs_npc/core/gs_npc_instance.gd::<members>::untyped_array	1
 addons/gs_npc/core/gs_npc_instance.gd::describe::untyped_array	1
 addons/gs_npc/nav/gs_npc_nav_filter.gd::describe::untyped_array	2
-addons/gs_npc/nav/gs_npc_nav_graph.gd::<members>::untyped_array	4
-addons/gs_npc/nav/gs_npc_nav_graph.gd::_apply_bad::untyped_array	1
+addons/gs_npc/nav/gs_npc_nav_graph.gd::<members>::untyped_array	3
 addons/gs_npc/nav/gs_npc_nav_graph.gd::describe::untyped_array	1
-addons/gs_npc/nav/gs_npc_nav_graph.gd::find_paths::untyped_array	6
+addons/gs_npc/nav/gs_npc_nav_graph.gd::find_paths::untyped_array	1
 addons/gs_npc/nav/gs_npc_path.gd::describe::untyped_array	1
 addons/gs_npc/runtime/gs_npc_brain.gd::_pace_take::untyped_array	1
 addons/gs_npc/runtime/gs_npc_brain.gd::describe::untyped_array	1
@@ -22,11 +21,9 @@ addons/gs_npc/runtime/gs_npc_pathing.gd::<members>::untyped_array	2
 addons/gs_npc/runtime/gs_npc_senses.gd::<members>::untyped_array	2
 addons/gs_npc/runtime/gs_npc_senses.gd::describe::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::<members>::untyped_array	7
-addons/gs_npc/runtime/gs_npc_spawner.gd::_decide_all::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::candidate_positions::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::candidates::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::clear_all::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::clear_owner::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::describe::untyped_array	1
 addons/gs_npc/runtime/gs_npc_spawner.gd::set_candidates::untyped_array	1
-addons/gs_npc/runtime/gs_npc_spawning.gd::_prepare::untyped_array	1
