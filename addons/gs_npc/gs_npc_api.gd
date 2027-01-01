@@ -13,5 +13,9 @@ extends RefCounted
 # 22: the spawner's tick, candidates, repath answers and reclaim sweep are gs-sim's GSSimNpcSpawnerTick (gs-sim API 381); GSNpcPerception.perceive, take_rows and reclaim, GSNpcPacing.sync and think, GSNpcPathing.answer and GSNpcPrey.first_far went with it.
 # 23: GSNpcPrey.targets_within is gs-sim's GSSimPrey.targets_within (gs-sim API 387).
 # 24: paths, steps, the drive and the net sync are gs-sim's GSSimNpcPaths, GSSimNpcSteps, GSSimNpcDrive and GSSimNpcSync (gs-sim API 417); GSNpcSteering.add and settle and GSNpcPathing.path_toward and filter_for went with them.
-const LEVEL := 24
-const OLDEST := 1
+# 25: Gone with the move into GameSpice Sim (needs 1129): the class GSNpcNavSmooth; GSNpcNavGraph.PathAnswer,
+#     GSNpcNavLine.can_walk_straight and can_walk_flanked, GSNpcNavNativeSearch.sync_weight, GSNpcNavPieces.share,
+#     GSNpcLimbs.is_lethal, GSNpcSenses.asks_per_npc and packed_blockers, GSNpcSpawner.npc_for_node and count_in_faction,
+#     GSNpcGibs.subtree, world_of, stump_radius and live_free.
+const LEVEL := 25
+const OLDEST := 25
